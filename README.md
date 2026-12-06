@@ -3,6 +3,7 @@
 Tracker musical façon **M8** et séquenceur grille d'après l'**OXI One MKII**, dans une seule page web, pensé pour le téléphone.
 
 - Mode **TRK** : Song → Chain → Phrase → Instrument → Table, mixeur, synthés WAV / FM / sampler, effets par pas.
+- Instruments **PLAITS** (24 moteurs) et **RINGS** (7 modèles) : le code original de Mutable Instruments compilé en WebAssembly (voir `mi/`, licence MIT).
 - Mode **SÉQ** : 8 séquenceurs (Mono, Poly, Chord, Multi), grille 16×8, encodeurs VEL·OCT·GATE·REPT, Harmonizer, Accumulator, générateurs. Disposition de la vraie machine en paysage.
 
 ## Installer en plein écran (Android)
