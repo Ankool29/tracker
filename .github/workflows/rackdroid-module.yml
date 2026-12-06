@@ -1,0 +1,83 @@
+# Compile le module Grid8 (dossier rack/) contre le moteur de RackDroid
+# et publie Grid8-arm64-v8a.rdmod + le journal sur la branche « rdmod ».
+name: Module RackDroid (Grid8)
+
+on:
+  push:
+    branches: [main]
+    paths: ['rack/**', '.github/workflows/rackdroid-module.yml']
+  workflow_dispatch:
+    inputs:
+      rackdroid_ref:
+        description: 'Version de RackDroid installée (tag, ex. v0.1.3.9)'
+        default: 'v0.1.3.9'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RD_REF: ${{ github.event.inputs.rackdroid_ref || 'v0.1.3.9' }}
+      ABI: arm64-v8a
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sources de RackDroid
+        run: git clone --depth 1 --branch "$RD_REF" https://github.com/nowheel/RackDroid rd
+
+      - name: NDK 27.2 (même version que RackDroid)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" > /dev/null
+          echo "NDK=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          sudo apt-get install -y ninja-build > /dev/null
+
+      - name: Ajouter Grid8 au build
+        run: |
+          cp -r rack rd/third_party/Grid8
+          cat >> rd/native/CMakeLists.txt <<'CM'
+
+          # --- Grid8 (Ankool29/tracker) ---
+          if(RACKDROID_UI)
+          	file(GLOB GRID8_SOURCES ${THIRD_PARTY}/Grid8/src/*.cpp)
+          	add_simple_plugin(plugin_grid8 ${THIRD_PARTY}/Grid8 ${GRID8_SOURCES})
+          endif()
+          CM
+
+      - name: Compiler
+        run: |
+          set -o pipefail
+          cmake -S rd/native -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_shared \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo 2>&1 | tee log.txt
+          cmake --build build --target plugin_grid8 -j4 2>&1 | tee -a log.txt
+
+      - name: Paquet .rdmod
+        run: |
+          mkdir pack
+          SO=$(find build -name libplugin_grid8.so | head -1)
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded -o pack/libplugin_grid8.so "$SO"
+          cp rack/plugin.json pack/
+          cp -r rack/res pack/res
+          (cd pack && zip -r ../Grid8-arm64-v8a.rdmod .)
+          ls -l Grid8-arm64-v8a.rdmod
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Grid8-arm64-v8a
+          path: Grid8-arm64-v8a.rdmod
+
+      - name: Publier sur la branche rdmod (avec le journal, même en cas d'échec)
+        if: always()
+        run: |
+          mkdir -p out
+          tail -c 200000 log.txt > out/build-log.txt 2>/dev/null || echo "pas de journal" > out/build-log.txt
+          cp Grid8-arm64-v8a.rdmod out/ 2>/dev/null || true
+          echo "${{ job.status }} RackDroid=$RD_REF commit=${GITHUB_SHA::7} $(date -u '+%F %T UTC')" > out/STATUS.txt
+          cd out && git init -q && git checkout -q -b rdmod && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Grid8 ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" rdmod

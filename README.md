@@ -12,3 +12,13 @@ Tracker musical façon **M8** et séquenceur grille d'après l'**OXI One MKII**,
 3. Lancer depuis l'icône : l'app s'ouvre en plein écran, sans barre du navigateur, et marche hors ligne.
 
 Les projets sont gardés dans le navigateur du téléphone (et les WAV chargés dans sa base locale).
+
+## Module RackDroid : Grid8
+
+Le dossier `rack/` contient **Grid8**, un module VCV Rack 2 pour [RackDroid](https://github.com/nowheel/RackDroid) : les 8 séquenceurs du mode SÉQ (grille 16×8, encodeurs, Harmonizer, Accumulator…) avec, pour chacun, des sorties **V/Oct**, **Gate** et **Vélocité** (polyphoniques en Poly, Chord et Multi), plus entrées **CLK** (1 impulsion par double-croche), **RESET**, **RUN** et une sortie **CLK OUT**.
+
+À chaque modification de `rack/`, GitHub Actions le compile contre le moteur de RackDroid et dépose `Grid8-arm64-v8a.rdmod` sur la branche **`rdmod`** du dépôt. Pour l'installer : télécharger ce fichier, puis dans RackDroid **Module Manager → Install from file**.
+
+Le module est compilé pour RackDroid v0.1.3.9 ; pour une autre version, relancer le workflow à la main en indiquant la version (onglet Actions → Run workflow).
+
+Sous licence GPL-3.0-or-later, comme Rack.

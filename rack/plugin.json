@@ -1,0 +1,20 @@
+{
+  "slug": "Ankool29",
+  "name": "Ankool29",
+  "version": "2.0.0",
+  "license": "GPL-3.0-or-later",
+  "brand": "Ankool29",
+  "author": "Ankool29",
+  "authorEmail": "",
+  "pluginUrl": "https://github.com/Ankool29/tracker",
+  "sourceUrl": "https://github.com/Ankool29/tracker",
+  "minRackVersion": "2.4.0",
+  "modules": [
+    {
+      "slug": "Grid8",
+      "name": "Grid8",
+      "description": "8 séquenceurs à grille 16x8 (Mono, Poly, Chord, Multi), Harmonizer, Accumulator ; inspiré du workflow d'un séquenceur grille matériel",
+      "tags": ["Sequencer", "Polyphonic", "Clock generator"]
+    }
+  ]
+}
