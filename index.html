@@ -45,14 +45,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:500 14px/1.3 'JetBrains
 .pn .rw{display:flex;justify-content:space-around;align-items:center;gap:4px}
 .pn .mdl{gap:8px}.pn .bk{display:flex;flex-direction:column;align-items:center;gap:4px}
 .pn .en{text-align:center;color:var(--acc);font-weight:700;font-size:11px;margin-top:4px}
-.kn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 3px;border-radius:8px;min-width:0}
-.kn.tp{padding:4px 8px;border:1px solid #2f3540;color:#c4a3ff;font-weight:700}
-.kn .kd{--s:40px;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle at 35% 30%,#59606c,#1d2027 72%);box-shadow:0 2px 0 #000,inset 0 0 0 2px #2c313a;position:relative}
-.kn .kd::after{content:'';position:absolute;left:50%;top:7%;width:3px;height:33%;margin-left:-1.5px;background:#e9edf5;border-radius:2px;transform-origin:50% calc(var(--s)*.43);transform:rotate(var(--a))}
-.kn .kd.bp{box-shadow:0 2px 0 #000,inset 0 0 0 2px #3a2f52}
-.kn.L .kd{--s:58px}.kn.M .kd{--s:44px}.kn.S .kd{--s:28px}
-.kn b{font-size:9px;color:#9aa1b0;font-weight:700;letter-spacing:.02em}.kn i{font-style:normal;color:var(--acc);font-size:9px;line-height:1}
-.kn.cur{background:#1b2533;box-shadow:0 0 0 1px var(--acc)}
+.kq{display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 3px;border-radius:8px;min-width:0}
+.kq.tp{padding:4px 8px;border:1px solid #2f3540;color:#c4a3ff;font-weight:700}
+.kq .kd{--s:40px;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle at 35% 30%,#59606c,#1d2027 72%);box-shadow:0 2px 0 #000,inset 0 0 0 2px #2c313a;position:relative}
+.kq .kd::after{content:'';position:absolute;left:50%;top:7%;width:3px;height:33%;margin-left:-1.5px;background:#e9edf5;border-radius:2px;transform-origin:50% calc(var(--s)*.43);transform:rotate(var(--a))}
+.kq .kd.bp{box-shadow:0 2px 0 #000,inset 0 0 0 2px #3a2f52}
+.kq.L .kd{--s:58px}.kq.M .kd{--s:44px}.kq.S .kd{--s:28px}
+.kq b{font-size:9px;color:#9aa1b0;font-weight:700;letter-spacing:.02em}.kq i{font-style:normal;color:var(--acc);font-size:9px;line-height:1}
+.kq.cur{background:#1b2533;box-shadow:0 0 0 1px var(--acc)}
 .leds{display:grid;gap:6px 9px;justify-items:center}
 .led{width:13px;height:13px;border-radius:50%;background:#2a2e36;box-shadow:inset 0 1px 2px #000}.led.on{background:var(--lc);box-shadow:0 0 8px var(--lc)}
 .pb{min-height:32px;padding:0 9px;border-radius:7px;border:1px solid #2f3540;background:#1b1f27;color:var(--ink);font:700 11px 'JetBrains Mono',monospace}
@@ -1018,9 +1018,9 @@ function miPanel(I,rows,cur){
  const ix=k=>rows.findIndex(x=>x.k===k);
  const knob=(k,lab,sz,bip)=>{const r=ix(k),R=rows[r]||{},mx=R.max||255,v=I[k]||0,a=-135+(v/mx)*270;
   const sv=bip?((v-128>0?'+':'')+(v-128)):(R.show?R.show():'');
-  return '<div class="kn '+sz+(r===cur?' cur':'')+'" data-r="'+r+'" data-c="0"><div class="kd'+(bip?' bp':'')+'" style="--a:'+a.toFixed(1)+'deg"></div><b>'+lab+'</b><i>'+esc(sv)+'</i></div>'};
+  return '<div class="kq '+sz+(r===cur?' cur':'')+'" data-r="'+r+'" data-c="0"><div class="kd'+(bip?' bp':'')+'" style="--a:'+a.toFixed(1)+'deg"></div><b>'+lab+'</b><i>'+esc(sv)+'</i></div>'};
  const leds=(n,on,col,act,cols)=>'<div class="leds" style="grid-template-columns:repeat('+(cols||n)+',1fr)">'+Array.from({length:n},(_,i)=>'<span class="led'+(i===on?' on':'')+'" style="--lc:'+(typeof col==='function'?col(i):col)+'" '+(act?'data-act="'+act+':'+i+'"':'')+'></span>').join('')+'</div>';
- const head='<div class="ph"><span class="t">INS '+hex(V.inst.id)+'</span><span class="kn tp'+(cur===1?' cur':'')+'" data-r="1" data-c="0">'+TYPEL[I.type]+'</span><button class="pb" data-act="list">LISTE</button><button class="pb ok" data-act="listen">▶ ÉCOUTER</button></div>';
+ const head='<div class="ph"><span class="t">INS '+hex(V.inst.id)+'</span><span class="kq tp'+(cur===1?' cur':'')+'" data-r="1" data-c="0">'+TYPEL[I.type]+'</span><button class="pb" data-act="list">LISTE</button><button class="pb ok" data-act="listen">▶ ÉCOUTER</button></div>';
  const foot='<div class="rw ft">'+knob('vol','VOL','S')+knob('pan','PAN','S',1)+knob('dly','DLY','S')+knob('rvb','RVB','S')+knob('tic','TICS','S')+'</div>';
  if(I.type==='PLT'){
   const bank=i=>i<8?'#ff9f40':i<16?'#3df27a':'#ff5f57';
