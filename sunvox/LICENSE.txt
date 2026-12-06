@@ -1,0 +1,21 @@
+SunVox Library (JS / WebAssembly build, version 1.9.4)
+=====================================================
+
+Powered by SunVox (modular synth & tracker)
+Copyright (c) 2008 - 2018, Alexander Zolotov <nightradio@gmail.com>, WarmPlace.ru
+
+The SunVox Library can be used freely in your own products (even commercial
+ones), provided that the attribution above is included in the documentation
+or other materials, together with the license files of the third-party
+components shipped with the library:
+
+- SunDog engine: Copyright (c) 2004 - 2018, Alexander Zolotov, WarmPlace.ru (MIT license)
+- libFLAC: Copyright (C) 2000-2009 Josh Coalson, Copyright (C) 2011 Xiph.Org Foundation (BSD license)
+- Tremor (Vorbis decoder): Copyright (c) 2002 Xiph.org Foundation (BSD license)
+
+The files sunvox.js, sunvox.wasm and sunvox_lib_loader.js come unmodified
+from the official JS build of the SunVox Library
+(https://www.warmplace.ru/soft/sunvox/sunvox_lib.php), via the npm mirror
+"sunvoxjs" 1.0.2. The full texts of the license files listed above are in
+the official library archive (sunvox_lib-*.zip, folder "docs/license");
+they should be copied here when the library is updated.

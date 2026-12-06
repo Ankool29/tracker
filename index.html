@@ -139,6 +139,7 @@ body.imm #top,body.imm #lbar{display:none!important}
 
 <div id="mod"><div id="box"></div></div>
 <input type="file" id="fsmp" accept="audio/*,.wav" multiple hidden>
+<input type="file" id="fsvx" accept=".sunsynth,application/octet-stream" multiple hidden>
 <script>
 {
 /* ---------- utilitaires ---------- */
@@ -153,7 +154,7 @@ const FXO=FX.map((_,i)=>i).slice(1).sort((a,b)=>FX[a]<FX[b]?-1:1);
 const FXD={ARP:'Arpège : note, +X, +Y demi-tons',CHA:'Chance : X pour la note, Y pour les effets à droite (0 jamais, F toujours). Table : tout à gauche (00-FF)',CUT:'Cutoff du filtre (Plaits : timbre, Rings : brightness)',DEL:'Retarde la ligne de XX tics',DLY:'Envoi vers le delay',FIN:'Accord fin, −1 à +1 demi-ton',GRV:'Groove XX pour la piste',HOP:'Phrase : va à la ligne Y de la phrase suivante (FF arrête la piste). Table : saute à Y, X fois (X=0 toujours)',INS:'Change d’instrument',KIL:'Coupe la note après XX tics',OFF:'Relâche la note après XX tics',PAN:'Panoramique (80 = centre)',PBN:'Pitch bend continu (00-7F monte, 80-FF descend)',PIT:'Décalage en demi-tons (signé)',PSL:'Glissé de hauteur en XX tics',PVB:'Vibrato : X vitesse, Y profondeur',RES:'Résonance (Plaits : morph, Rings : damping)',RET:'Retrig : Y tics, rampe de volume X (1-7 baisse, 8-F monte) ; Y=0 : un retrig après X tics',RVB:'Envoi vers la reverb',STA:'Départ du sample',TBL:'Table XX pour l’instrument',TIC:'Vitesse de la table (tics par ligne)',TPO:'Tempo (hex)',TSP:'Transposition globale (signée)',VOL:'Volume'};
 const SH=['SIN','TRI','SAW','SQR','PUL','NOI'],FT=['OFF','LP','HP','BP'],LD=['OFF','PIT','CUT','VOL'];
 const RAT=[0.5,1,2,3,4,5,6,7,8,9,10,11,12];
-const TYPES=['WAV','FM','SMP','PLT','RNG'],TYPEL={WAV:'WAVSYNTH',FM:'FMSYNTH',SMP:'SAMPLER',PLT:'PLAITS',RNG:'RINGS'};
+const TYPES=['WAV','FM','SMP','PLT','RNG','SVX'],TYPEL={WAV:'WAVSYNTH',FM:'FMSYNTH',SMP:'SAMPLER',PLT:'PLAITS',RNG:'RINGS',SVX:'SUNVOX'};
 const isMI=I=>I.type==='PLT'||I.type==='RNG';
 const TPS=6;
 const vib=n=>{try{navigator.vibrate&&navigator.vibrate(n||8)}catch(e){}};
@@ -164,7 +165,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const mkPhrase=()=>Array.from({length:16},()=>({n:null,v:null,i:null,f:[0,0,0,0,0,0]}));
 const mkChain=()=>Array.from({length:16},()=>({p:null,t:0}));
 const mkTable=()=>Array.from({length:16},()=>({t:0,v:null,f:[0,0,0,0,0,0]}));
-const mkInst=(type='WAV')=>({type,shape:2,vol:0xC0,pan:0x80,fine:0x80,trn:1,filt:1,cut:0xFF,res:0x10,atk:0,dec:0x30,sus:0x80,rel:0x18,env:0,lfoD:0,lfoR:0x30,lfoA:0,dly:0,rvb:0,tic:1,cr:1,mr:2,idx:0x40,mdec:0x40,smp:0,st:0,rev:0,loop:0,eng:8,harm:0x80,timb:0x80,morph:0x80,pdec:0x80,lpg:0x80,efm:0x80,etim:0x80,emor:0x80,paux:0,pgate:0,poly:1,rmod:0,rpoly:0,str:0x60,bri:0x96,damp:0x96,rpos:0x50,rfx:0});
+const mkInst=(type='WAV')=>({type,shape:2,vol:0xC0,pan:0x80,fine:0x80,trn:1,filt:1,cut:0xFF,res:0x10,atk:0,dec:0x30,sus:0x80,rel:0x18,env:0,lfoD:0,lfoR:0x30,lfoA:0,dly:0,rvb:0,tic:1,svs:0,svo:4,svc:{},cr:1,mr:2,idx:0x40,mdec:0x40,smp:0,st:0,rev:0,loop:0,eng:8,harm:0x80,timb:0x80,morph:0x80,pdec:0x80,lpg:0x80,efm:0x80,etim:0x80,emor:0x80,paux:0,pgate:0,poly:1,rmod:0,rpoly:0,str:0x60,bri:0x96,damp:0x96,rpos:0x50,rfx:0});
 const DEF=mkInst();
 const newProject=()=>({v:1,bpm:120,song:Array.from({length:256},()=>Array(8).fill(null)),chains:Array(255).fill(null),phrases:Array(255).fill(null),inst:Array(128).fill(null),tables:Array(128).fill(null),mix:{t:Array(8).fill(0xE0),m:0xD0,dt:0x0C,df:0x60,rs:0x90,rd:0x80,dv:0xC0,rv:0x99,dj:0x80,djr:0,lim:0x40},v:2,transp:0,groove:0,grooves:mkGrooves()});
 function mkGrooves(){const g=Array.from({length:32},()=>Array(16).fill(null));g[0][0]=6;g[0][1]=6;g[1][0]=7;g[1][1]=5;g[2][0]=8;g[2][1]=4;g[3][0]=3;return g}
@@ -240,7 +241,7 @@ function initAudio(){
  for(let i=0;i<8;i++){const g=ac.createGain();g.connect(master);trackG.push(g)}
  const sr=ac.sampleRate;noiseBuf=ac.createBuffer(1,sr*2,sr);const nd=noiseBuf.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=rnd();
  const N=64,re=new Float32Array(N),im=new Float32Array(N);for(let k=1;k<N;k++)re[k]=2*Math.sin(Math.PI*k*.25)/(Math.PI*k);pulseW=ac.createPeriodicWave(re,im);
- builtins();buildIR();applyMix();loadMI();
+ builtins();buildIR();applyMix();loadMI();if(P.inst.some(x=>x&&x.type==='SVX'))svLoad();
  SAMPLES.forEach(S=>{if(!S.buf&&S.data)ac.decodeAudioData(S.data.slice(0)).then(b=>{S.buf=b}).catch(()=>{S.bad=true})});
  setInterval(sched,25);
 }
@@ -295,7 +296,60 @@ class MIVoice{
  release(t){if(this.rel)return;this.rel=true;if(this.plt&&this.I.pgate){miSend([{f:fr(t),k:'pgate',t:this.tr,s:this.s,on:0}]);this.endT=t+.05+Math.pow(this.I.pdec/255,2)*2}else if(!this.endT||this.endT>t+4)this.endT=this.endT||t}
  stopAt(t){this.endT=t}
 }
-const mkVoice=(I,n,vel,t,tr,o)=>isMI(I)?new MIVoice(I,n,vel,t,tr):new Voice(I,n,vel,t,tr,o);
+/* ---------- SunVox (bibliothèque SunVox de NightRadio / WarmPlace.ru) ---------- */
+const SVB=[['ANALOG GEN','Analog generator'],['FM','FM'],['GENERATOR','Generator'],['KICKER','Kicker'],['DRUMSYNTH','DrumSynth'],['SPECTRAVOICE','SpectraVoice']];
+const SVX=SVB.map(([name,type])=>({name,type}));
+let svState=0,svNode=null,svBuf=null,svG,svP,svD,svR,svRR=0,svN=0;const svQ=[];
+function svLoad(){
+ if(svState)return;svState=1;initAudio();
+ const add=src=>new Promise((res,rej)=>{const e=document.createElement('script');e.src=src;e.onload=res;e.onerror=()=>rej('script '+src);document.head.appendChild(e)});
+ add('sunvox/sunvox.js').then(()=>add('sunvox/sunvox_lib_loader.js')).then(()=>new Promise((res,rej)=>{let n=0;(function w(){if(window.svlib&&svlib.calledRun)res();else if(++n>300)rej('délai');else setTimeout(w,50)})()}))
+ .then(()=>{
+  if(!ac)throw 'audio';
+  sv_init(0,ac.sampleRate,2,(1<<1)|(1<<4)|(1<<3));sv_open_slot(0);sv_volume(0,256);sv_play(0);
+  svBuf=new Float32Array(4096);svNode=ac.createScriptProcessor(1024,0,2);
+  svG=ac.createGain();svP=ac.createStereoPanner();svD=ac.createGain();svR=ac.createGain();svD.gain.value=0;svR.gain.value=0;
+  svNode.connect(svG);svG.connect(svP);svP.connect(master);svP.connect(svD);svD.connect(dlyIn);svP.connect(svR);svR.connect(rvbIn);
+  svNode.onaudioprocess=svProcess;svState=2;toast('SUNVOX PRÊT');render();
+ }).catch(e=>{svState=-1;console.warn('SunVox',e);toast('SUNVOX : DANS L’APP INSTALLÉE')});
+}
+function svEnsure(i){
+ if(svState!==2)return -1;const S=SVX[i];if(!S)return -1;if(S.mod!=null)return S.mod;
+ let m=-1;try{sv_lock_slot(0);m=S.type?sv_new_module(0,S.type,S.name,0,0,0):sv_load_module_from_memory(0,new Uint8Array(S.data),0,0,0);if(m>=0)sv_connect_module(0,m,0);sv_unlock_slot(0)}catch(e){m=-1}
+ S.mod=m;S.ctls=[];if(m>=0){const n=Math.min(32,sv_get_number_of_module_ctls(0,m));for(let c=0;c<n;c++)S.ctls.push({name:sv_get_module_ctl_name(0,m,c),def:sv_get_module_ctl_value(0,m,c,1)})}
+ return m;
+}
+function svSend(list){list.forEach(x=>x.n=svN++);svQ.push(...list);svQ.sort((a,b)=>a.t-b.t||a.n-b.n)}
+function svProcess(e){
+ const o0=e.outputBuffer.getChannelData(0),o1=e.outputBuffer.getChannelData(1),N=o0.length,sr=ac.sampleRate,t0=e.playbackTime||ac.currentTime;let pos=0;
+ const seg=(a,b)=>{const n=b-a;if(n<=0)return;if(svBuf.length<n*2)svBuf=new Float32Array(n*2);const v=svBuf.subarray(0,n*2);sv_audio_callback(v,n,0,sv_get_ticks());for(let i=0;i<n;i++){o0[a+i]=v[i*2];o1[a+i]=v[i*2+1]}};
+ while(svQ.length&&svQ[0].t<t0+N/sr){const off=clamp(Math.round((svQ[0].t-t0)*sr),0,N);if(off>pos){seg(pos,off);pos=off}const x=svQ.shift();sv_send_event(0,x.tr,x.note,x.vel,x.mod,x.ctl,x.val)}
+ seg(pos,N);
+}
+class SvxVoice{
+ constructor(I,n,vel,t,tr){
+  this.I=I;this.t0=t;this.endT=0;this.rel=false;this.mod=-1;
+  if(svState!==2){svLoad();if(svState!==-1)toast('SUNVOX EN CHARGEMENT');this.endT=t;return}
+  const m=svEnsure(I.svs);this.mod=m;if(m<0){this.endT=t;toast('MODULE SUNVOX ILLISIBLE');return}
+  this.trk=tr<8?tr:8+(svRR++%8);
+  svG.gain.setValueAtTime(I.vol/255*1.2,t);svP.pan.setValueAtTime((I.pan-128)/128,t);svD.gain.setValueAtTime(I.dly/255,t);svR.gain.setValueAtTime(I.rvb/255,t);
+  const L=[],c=I.svc||{};for(const k in c)L.push({t,tr:this.trk,note:0,vel:0,mod:m+1,ctl:(+k+1)<<8,val:c[k]});
+  this.last=this.sn(n);L.push({t,tr:this.trk,note:this.last,vel:clamp(Math.round(vel/255*128),1,129),mod:m+1,ctl:0,val:0});svSend(L);
+ }
+ sn(n){return clamp(Math.round(n)-11+((this.I.svo==null?4:this.I.svo)-4)*12,1,120)}
+ alive(t){return !this.endT||t<this.endT}
+ setPitch(n,t){if(this.mod<0||this.rel)return;const s=this.sn(n);if(s===this.last)return;this.last=s;svSend([{t,tr:this.trk,note:s,vel:0,mod:this.mod+1,ctl:0,val:0}])}
+ setVol(v,t){svG&&svG.gain.setValueAtTime(this.I.vol/255*1.2*v/255,t)}
+ setCut(){}setRes(){}
+ setPan(v,t){svP&&svP.pan.setValueAtTime((v-128)/128,t)}
+ setDly(v,t){svD&&svD.gain.setValueAtTime(v/255,t)}
+ setRvb(v,t){svR&&svR.gain.setValueAtTime(v/255,t)}
+ release(t,fast){if(this.rel||this.mod<0)return;this.rel=true;svSend([{t,tr:this.trk,note:128,vel:0,mod:0,ctl:0,val:0}]);this.endT=t+(fast?.05:2)}
+ stopAt(t){this.release(t,true)}
+}
+function svCtlNow(I,c,v){const m=svEnsure(I.svs);if(m>=0&&ac)svSend([{t:ac.currentTime,tr:15,note:0,vel:0,mod:m+1,ctl:(c+1)<<8,val:v}])}
+function pickSvx(){initAudio();svLoad();$('#fsvx').click()}
+const mkVoice=(I,n,vel,t,tr,o)=>I.type==='SVX'?new SvxVoice(I,n,vel,t,tr):isMI(I)?new MIVoice(I,n,vel,t,tr):new Voice(I,n,vel,t,tr,o);
 class Voice{
  constructor(I,n,vel,t,tr,o){
   o=o||{};this.I=I;this.t0=t;this.endT=0;this.pv={};
@@ -560,6 +614,7 @@ const SPEC={
  FM:[P_('cr','RATIO CAR',12,v=>'x'+RAT[v],1),P_('mr','RATIO MOD',12,v=>'x'+RAT[v],1),P_('idx','INDEX FM'),P_('mdec','DECAY MOD')],
  PLT:[P_('eng','MOTEUR',23,v=>PENG[v],1),P_('harm','HARMONICS'),P_('timb','TIMBRE'),P_('morph','MORPH'),P_('pdec','DECAY'),P_('lpg','LPG COULEUR'),P_('efm','ENV>FREQ'),P_('etim','ENV>TIMBRE'),P_('emor','ENV>MORPH'),P_('paux','SORTIE AUX'),P_('pgate','MODE',1,v=>v?'GATE':'TRIG',1),P_('poly','POLYPHONIE',4,null,1)],
  RNG:[P_('rmod','MODELE',6,v=>RMOD[v],1),P_('rpoly','POLYPHONIE',2,v=>[1,2,4][v],1),P_('str','STRUCTURE'),P_('bri','BRIGHTNESS'),P_('damp','DAMPING'),P_('rpos','POSITION'),P_('rfx','FX STR SYNTH',5,v=>RFX[v],1)],
+ SVX:[P_('svs','SYNTH',99,v=>{const S=SVX[v];return S?(S.name.slice(0,13)+(S.bad?' ✗':'')):'?'},1),P_('svo','OCTAVE',8,v=>{const o=v-4;return(o>0?'+':'')+o},1)],
  SMP:[P_('smp','SAMPLE',99,v=>{const S=SAMPLES[v];return S?S.name.slice(0,12):'?'},1),P_('st','DÉPART'),P_('rev','INVERSÉ',1,v=>v?'OUI':'NON',1),P_('loop','BOUCLE',1,v=>v?'OUI':'NON',1),P_('trn','SUIT NOTE',1,v=>v?'OUI':'NON',1)]
 };
 const COMMON_MI=[P_('vol','VOLUME'),P_('pan','PANORAMIQ'),P_('fine','ACCORD FIN'),P_('dly','ENVOI DLY'),P_('rvb','ENVOI RVB'),P_('tic','TABLE TICS',16,null,4)];
@@ -569,8 +624,11 @@ function instRows(){
  const rows=[{l:'INSTRUMENT',show:()=>hex(id),step:d=>{V.inst.id=clamp(id+d,0,127)}},
   {l:'TYPE',show:()=>TYPEL[I.type],step:d=>{const J=ed();J.type=TYPES[(TYPES.indexOf(J.type)+Math.sign(d)+TYPES.length)%TYPES.length]}}];
  if(I.type==='SMP')rows.push({l:'CHARGER WAV',show:()=>'EDIT ▸',act:pickSample});
- for(const p of SPEC[I.type].concat(isMI(I)?COMMON_MI:COMMON)){const max=p.k==='smp'?SAMPLES.length-1:(p.max||255);
-  rows.push({k:p.k,max,l:p.l,show:()=>p.fmt?p.fmt(I[p.k]):hex(I[p.k]),bar:!p.fmt&&max===255?I[p.k]:null,big:p.big,step:d=>{const J=ed();J[p.k]=clamp(J[p.k]+d,p.k==='tic'||p.k==='poly'?1:0,max)},reset:()=>{const J=ed();J[p.k]=mkInst(J.type)[p.k]}})}
+ if(I.type==='SVX'){if(!svState)svLoad();rows.push({l:'CHARGER SYNTH',show:()=>'.sunsynth ▸',act:pickSvx});if(svState===1)rows.push({l:'MOTEUR',show:()=>'chargement…'});if(svState===-1)rows.push({l:'MOTEUR',show:()=>'app installée'})}
+ for(const p of SPEC[I.type].concat(isMI(I)||I.type==='SVX'?COMMON_MI:COMMON)){const max=p.k==='smp'?SAMPLES.length-1:p.k==='svs'?SVX.length-1:(p.max||255);
+  rows.push({k:p.k,max,l:p.l,show:()=>p.fmt?p.fmt(I[p.k]):hex(I[p.k]),bar:!p.fmt&&max===255?I[p.k]:null,big:p.big,step:d=>{const J=ed();const old=J[p.k];J[p.k]=clamp(J[p.k]+d,p.k==='tic'||p.k==='poly'?1:0,max);if(p.k==='svs'&&old!==J[p.k])J.svc={}},reset:()=>{const J=ed();J[p.k]=mkInst(J.type)[p.k]}})}
+ if(I.type==='SVX'&&svState===2){const m=svEnsure(I.svs),S=SVX[I.svs];if(m>=0&&S.ctls)S.ctls.forEach((c,ci)=>{const cur=()=>{const o=(P.inst[id]||I).svc||{};return o[ci]!=null?o[ci]:c.def};
+  rows.push({k:'_c'+ci,l:c.name.slice(0,15).toUpperCase(),show:()=>hex(Math.min(255,Math.round(cur()/128))),bar:Math.min(255,Math.round(cur()/128)),step:d=>{const J=ed();J.svc=J.svc||{};const v=clamp(cur()+d*128,0,32768);J.svc[ci]=v;svCtlNow(J,ci,v)},reset:()=>{const J=ed();if(J.svc)delete J.svc[ci];svCtlNow(J,ci,c.def)}})})}
  rows.push({k:'_listen',l:'ÉCOUTER',show:()=>'EDIT ▸',act:()=>audition(48,id)});
  if(isMI(I))rows.push({k:'_panel',l:'VUE PANNEAU',show:()=>'EDIT ▸',act:()=>{V.instList=false}});
  return rows;
@@ -711,9 +769,16 @@ function endTouch(){
 scr.addEventListener('pointerup',endTouch);scr.addEventListener('pointercancel',()=>{if(tp)clearTimeout(tp.lp);tp=null});
 
 /* ---------- samples ---------- */
-function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open('tracker-samples',1);r.onupgradeneeded=()=>r.result.createObjectStore('smp',{autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
-async function idbAll(){try{const db=await idb();return await new Promise(res=>{const out=[],c=db.transaction('smp').objectStore('smp').openCursor();c.onsuccess=()=>{const x=c.result;if(x){out.push(x.value);x.continue()}else res(out)};c.onerror=()=>res(out)})}catch(e){return[]}}
-async function idbAdd(v){try{const db=await idb();await new Promise(res=>{const tx=db.transaction('smp','readwrite');tx.objectStore('smp').add(v);tx.oncomplete=res;tx.onerror=res})}catch(e){}}
+function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open('tracker-samples',2);r.onupgradeneeded=()=>{const d=r.result;for(const n of ['smp','svx'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{autoIncrement:true})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+async function idbAll(st='smp'){try{const db=await idb();return await new Promise(res=>{const out=[],c=db.transaction(st).objectStore(st).openCursor();c.onsuccess=()=>{const x=c.result;if(x){out.push(x.value);x.continue()}else res(out)};c.onerror=()=>res(out)})}catch(e){return[]}}
+async function idbAdd(v,st='smp'){try{const db=await idb();await new Promise(res=>{const tx=db.transaction(st,'readwrite');tx.objectStore(st).add(v);tx.oncomplete=res;tx.onerror=res})}catch(e){}}
+idbAll('svx').then(list=>{list.forEach(x=>SVX.push({name:x.name,data:x.data}));render()});
+$('#fsvx').addEventListener('change',async e=>{
+ const files=[...e.target.files];e.target.value='';let first=null;
+ for(const f of files){try{const data=await f.arrayBuffer(),name=f.name.replace(/\.[^.]+$/,'').toUpperCase();SVX.push({name,data});if(first==null)first=SVX.length-1;idbAdd({name,data},'svx');if(svState===2&&svEnsure(SVX.length-1)<0)toast('MODULE ILLISIBLE : '+name)}catch(err){toast('FICHIER ILLISIBLE')}}
+ if(first!=null&&V.view==='inst'){const I=P.inst[V.inst.id]||(P.inst[V.inst.id]=mkInst('SVX'));I.type='SVX';I.svs=first;I.svc={};dirty();toast(files.length+' SYNTH(S) CHARGÉ(S)')}
+ render();
+});
 idbAll().then(list=>{list.forEach(x=>{const S={name:x.name,data:x.data};SAMPLES.push(S);if(ac)ac.decodeAudioData(x.data.slice(0)).then(b=>{S.buf=b}).catch(()=>{})});render()});
 function pickSample(){initAudio();$('#fsmp').click()}
 $('#fsmp').addEventListener('change',async e=>{
@@ -747,7 +812,7 @@ function helpModal(){openMod(`<h2>Commandes (d'après le M8)</h2><dl>
 <dt>Tactile</dt><dd>Toucher une case la sélectionne ; la retoucher = EDIT. Glisser ↕ ±1, ↔ grand pas. Appui long : effacer.</dd>
 <dt>Clavier</dt><dd>Flèches, Z = OPTION, X = EDIT, Maj = SHIFT, Espace = PLAY</dd>
 </dl><h2 style="margin-top:14px">Effets</h2><dl>${FXO.map(i=>'<dt>'+FX[i]+'</dt><dd>'+FXD[FX[i]]+'</dd>').join('')}</dl>
-<p>Instruments PLAITS et RINGS : CUT règle TIMBRE / BRIGHTNESS, RES règle MORPH / DAMPING. Chaque instrument a sa table du même numéro.</p>
+<p>Instruments PLAITS et RINGS : CUT règle TIMBRE / BRIGHTNESS, RES règle MORPH / DAMPING. Chaque instrument a sa table du même numéro.</p><p>Instrument SUNVOX : synthés intégrés ou fichiers .sunsynth (exportés depuis SunVox), contrôleurs du module réglables dans INS.<br><small>Powered by SunVox (modular synth &amp; tracker). Copyright (c) 2008 - 2018, Alexander Zolotov &lt;nightradio@gmail.com&gt;, WarmPlace.ru</small></p>
 <div class="row"><button class="p" data-x>Compris</button></div>`)}
 
 /* ---------- séquenceur grille (d'après le manuel OXI ONE MKII v2.2.5b) ---------- */

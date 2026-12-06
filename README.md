@@ -4,6 +4,7 @@ Tracker musical façon **M8** et séquenceur grille d'après l'**OXI One MKII**,
 
 - Mode **TRK** : Song → Chain → Phrase → Instrument → Table, mixeur, synthés WAV / FM / sampler, effets par pas.
 - Instruments **PLAITS** (24 moteurs) et **RINGS** (7 modèles) : le code original de Mutable Instruments compilé en WebAssembly (voir `mi/`, licence MIT).
+- Instrument **SUNVOX** : synthés de la bibliothèque SunVox (Analog generator, FM, Kicker, DrumSynth…) ou fichiers `.sunsynth` exportés depuis SunVox, avec leurs contrôleurs. Voir `sunvox/LICENSE.txt`.
 - Mode **SÉQ** : 8 séquenceurs (Mono, Poly, Chord, Multi), grille 16×8, encodeurs VEL·OCT·GATE·REPT, Harmonizer, Accumulator, générateurs. Disposition de la vraie machine en paysage.
 
 ## Installer en plein écran (Android)
@@ -23,3 +24,7 @@ Le dossier `rack/` contient **Grid8**, un module VCV Rack 2 pour [RackDroid](htt
 Le module est compilé pour RackDroid v0.1.3.9 ; pour une autre version, relancer le workflow à la main en indiquant la version (onglet Actions → Run workflow).
 
 Sous licence GPL-3.0-or-later, comme Rack.
+
+## Crédits
+
+Powered by SunVox (modular synth & tracker). Copyright (c) 2008 - 2018, Alexander Zolotov <nightradio@gmail.com>, WarmPlace.ru
