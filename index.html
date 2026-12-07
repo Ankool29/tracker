@@ -445,7 +445,7 @@ function startPlay(mode){
  play={mode,nextT:ac.currentTime+.05,tick:0,tracks};
 }
 function stopPlay(){if(!play)return;const t=ac.currentTime;play.tracks.forEach(tr=>tr.voice&&tr.voice.release(t,true));play=null;evq.length=0;pos.fill(null)}
-function sched(){if(seqPlay){if(seqPlay.nextT<ac.currentTime-.2)seqPlay.nextT=ac.currentTime+.02;while(seqPlay&&seqPlay.nextT<ac.currentTime+.12){seqTick(seqPlay.nextT);seqPlay.nextT+=60/P.bpm/24;seqPlay.tick++}}if(!play)return;if(play.nextT<ac.currentTime-.2)play.nextT=ac.currentTime+.02;while(play&&play.nextT<ac.currentTime+.12){doTick(play.nextT);if(play){play.nextT+=tickDur();play.tick++}}}
+function sched(){if(window.ORCA)ORCA.sched();if(seqPlay){if(seqPlay.nextT<ac.currentTime-.2)seqPlay.nextT=ac.currentTime+.02;while(seqPlay&&seqPlay.nextT<ac.currentTime+.12){seqTick(seqPlay.nextT);seqPlay.nextT+=60/P.bpm/24;seqPlay.tick++}}if(!play)return;if(play.nextT<ac.currentTime-.2)play.nextT=ac.currentTime+.02;while(play&&play.nextT<ac.currentTime+.12){doTick(play.nextT);if(play){play.nextT+=tickDur();play.tick++}}}
 /* ---------- live mode ---------- */
 const LQ=v=>v?hex(v)+' = '+v+' pas':'FIN DE CHAÎNE';
 function cueNow(tr,i,t){const c=tr.cue;tr.cue=null;
@@ -929,7 +929,7 @@ document.querySelectorAll('.k').forEach(el=>{const b=el.dataset.b;
 });
 document.addEventListener('contextmenu',e=>e.preventDefault());
 const KM={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',z:'opt',Z:'opt',x:'edit',X:'edit',Shift:'shift',' ':'play'};
-addEventListener('keydown',e=>{if($('#mod').classList.contains('on'))return;if(V.mode==='seq'){if(e.key===' '&&!e.repeat){e.preventDefault();seqPlay?seqStop():seqStart();render()}return}const b=KM[e.key];if(!b)return;e.preventDefault();if(e.repeat){if(ARW[b]){arrow(b);render()}return}press(b)});
+addEventListener('keydown',e=>{if($('#mod').classList.contains('on'))return;if(V.mode==='orca')return;if(V.mode==='seq'){if(e.key===' '&&!e.repeat){e.preventDefault();seqPlay?seqStop():seqStart();render()}return}const b=KM[e.key];if(!b)return;e.preventDefault();if(e.repeat){if(ARW[b]){arrow(b);render()}return}press(b)});
 addEventListener('keyup',e=>{const b=KM[e.key];if(b)release(b)});
 
 /* tactile sur l'écran */
@@ -1383,8 +1383,8 @@ function goFull(){
 function leaveFull(){const d=document;d.body.classList.remove('imm');try{if(d.fullscreenElement)d.exitFullscreen()}catch(e){}setTimeout(()=>{fit();render()},300)}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('imm')){document.body.classList.remove('imm');fit();render()}});
 $('#fsb').addEventListener('click',goFull);$('#fs1').addEventListener('click',goFull);
-function immMenu(){openMod('<h2>Menu</h2><div class="row"><button class="p" id="im1">'+(V.mode==='seq'?'Aller au tracker':'Aller au séquenceur')+'</button><button id="im2">Quitter le plein écran</button><button id="im3">Aide</button><button data-x>Fermer</button></div>');
- $('#im1').onclick=()=>{closeMod();setMode(V.mode==='seq'?'trk':'seq')};$('#im2').onclick=()=>{closeMod();leaveFull()};$('#im3').onclick=()=>{closeMod();V.mode==='seq'?seqHelp():helpModal()}}
+function immMenu(){const L=[['trk','Aller au tracker'],['seq','Aller au séquenceur'],['orca','Aller à Orca']].filter(x=>x[0]!==V.mode);openMod('<h2>Menu</h2><div class="row">'+L.map((x,i)=>'<button class="'+(i?'':'p')+'" data-im="'+x[0]+'">'+x[1]+'</button>').join('')+'<button id="im2">Quitter le plein écran</button><button id="im3">Aide</button><button data-x>Fermer</button></div>');
+ box.querySelectorAll('[data-im]').forEach(b=>b.onclick=()=>{closeMod();setMode(b.dataset.im)});$('#im2').onclick=()=>{closeMod();leaveFull()};$('#im3').onclick=()=>{closeMod();V.mode==='seq'?seqHelp():V.mode==='orca'&&window.ORCA?ORCA.help():helpModal()}}
 let lastHead=0;
 function headTap(){if(!document.body.classList.contains('imm'))return;const n=performance.now();if(n-lastHead<350){lastHead=0;immMenu()}else lastHead=n}
 $('#oled').addEventListener('click',headTap);$('#st').addEventListener('click',headTap);
@@ -1483,7 +1483,7 @@ function miPanel(I,rows,cur){
 /* ---------- rendu ---------- */
 let msg='';
 function toast(s){msg=s;clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},1600);renderStatus()}
-function renderStatus(){if(V.mode==='seq'){renderSeq();return}
+function renderStatus(){if(V.mode==='orca')return;if(V.mode==='seq'){renderSeq();return}
  $('#msg').innerHTML=msg?'<b>'+esc(msg)+'</b>':sel?'<b>SÉLECTION</b> OPT copie · EDIT coupe':esc(hint());
  $('#mods').textContent=['shift','opt','edit'].filter(k=>H[k]).map(k=>k.toUpperCase()).join('+');
 }
@@ -1505,6 +1505,7 @@ function gridLines(view,head,rowLbl,playRow){
  return L;
 }
 function render(){
+ if(V.mode==='orca'){window.ORCA&&ORCA.draw();return}
  if(V.mode==='seq'){renderSeq();return}
  let L=[];const v=V.view,pl=isPlaying()?play.mode:null;
  if(v==='song'){
@@ -1543,8 +1544,9 @@ function render(){
  $('#bpm').innerHTML=(isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM';
  renderStatus();
 }
-function setMode(m){V.mode=m;stopPlay();seqStop();const q=m==='seq';$('#mode').textContent=q?'SÉQ':'TRK';$('#tabs').hidden=q;['#scr','#st','#pad'].forEach(x=>$(x).hidden=q);$('#seq').hidden=!q;document.body.classList.toggle('sq',q);try{localStorage.setItem('tracker.mode',m)}catch(e){}if(!q)fit();render()}
-$('#mode').addEventListener('click',()=>{setMode(V.mode==='seq'?'trk':'seq')});
+function setMode(m){if(m==='orca'&&!window.ORCA)m='trk';V.mode=m;stopPlay();seqStop();if(window.ORCA)ORCA.stop();const q=m==='seq',o=m==='orca',t=!q&&!o;$('#mode').textContent=q?'SÉQ':o?'ORCA':'TRK';$('#tabs').hidden=!t;['#scr','#st','#pad'].forEach(x=>$(x).hidden=!t);$('#seq').hidden=!q;document.body.classList.toggle('sq',q);document.body.classList.toggle('oc',o);try{localStorage.setItem('tracker.mode',m)}catch(e){}if(window.ORCA)ORCA.show(o);if(t)fit();render()}
+const nextMode=()=>setMode(V.mode==='trk'?'seq':V.mode==='seq'?'orca':'trk');
+$('#mode').addEventListener('click',nextMode);
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){enter(b.dataset.v);render()}});
 function fit(){const w=scr.clientWidth-18,h=scr.clientHeight-14;const fs=Math.min(w/(34*.6),h/(19*1.28),20);document.documentElement.style.setProperty('--fs',Math.max(9,fs).toFixed(1)+'px')}
 addEventListener('resize',()=>{fit();render()});
@@ -1562,8 +1564,10 @@ function frame(){
 }
 fit();render();requestAnimationFrame(frame);
 try{if(localStorage.getItem('tracker.mode')==='seq')setMode('seq')}catch(e){}
+window.TRK={get P(){return P},get ac(){return ac},get mode(){return V.mode},initAudio,getInst,mkVoice,dirty,openMod,closeMod,setMode,nextMode,immMenu,goFull,esc,vib,hex,instName:id=>hex(id)+' '+(P.inst[id]?instDesc(P.inst[id]):'(vide : WAV)'),setBpm:v=>{P.bpm=clamp(Math.round(v),40,300);applyMix();dirty()}};
 window.__dbg=()=>({SAMPLES,SE,get play(){return play},trigger,tickTrack,mkTr,ac,ana,miReady,miErr,audition,initAudio,enter,render,V,P});
 try{if(!localStorage.getItem('tracker.vu')){localStorage.setItem('tracker.vu','1');setTimeout(helpModal,300)}}catch(e){}
 }
 </script>
+<script src="orca.js"></script>
 <script>try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}</script></body></html>

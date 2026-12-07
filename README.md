@@ -6,6 +6,7 @@ Tracker musical façon **M8** et séquenceur grille d'après l'**OXI One MKII**,
 - Instruments **PLAITS** (24 moteurs) et **RINGS** (7 modèles) : le code original de Mutable Instruments compilé en WebAssembly (voir `mi/`, licence MIT).
 - Instrument **SUNVOX** : synthés de la bibliothèque SunVox (Analog generator, FM, Kicker, DrumSynth…) ou fichiers `.sunsynth` exportés depuis SunVox, avec leurs contrôleurs. Voir `sunvox/LICENSE.txt`.
 - Mode **SÉQ** : 8 séquenceurs (Mono, Poly, Chord, Multi), grille 16×8, encodeurs VEL·OCT·GATE·REPT, Harmonizer, Accumulator, générateurs. Disposition de la vraie machine en paysage.
+- Mode **ORCA** : le langage de séquence d'[Orca](https://github.com/hundredrabbits/Orca) (Hundred Rabbits) sur une grille tactile, avec clavier à l'écran. L'opérateur `:` joue les instruments du tracker (canal → instrument) et/ou sort en MIDI USB (notes, CC, pitch bend, horloge). Le bouton de mode passe de TRK à SÉQ puis ORCA.
 
 ## Installer en plein écran (Android)
 
@@ -26,5 +27,8 @@ Le module est compilé pour RackDroid v0.1.3.9 ; pour une autre version, relance
 Sous licence GPL-3.0-or-later, comme Rack.
 
 ## Crédits
+
+Mode ORCA : moteur porté depuis Orca, licence MIT, Copyright (c) 2017 Hundredrabbits.
+
 
 Powered by SunVox (modular synth & tracker). Copyright (c) 2008 - 2018, Alexander Zolotov <nightradio@gmail.com>, WarmPlace.ru
