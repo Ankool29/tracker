@@ -52,7 +52,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:500 14px/1.3 'JetBrains
 .led{width:13px;height:13px;border-radius:50%;background:#2a2e36;box-shadow:inset 0 1px 2px #000}.led.on{background:var(--lc);box-shadow:0 0 8px var(--lc)}
 .pb{min-height:32px;padding:0 9px;border-radius:7px;border:1px solid #2f3540;background:#1b1f27;color:var(--ink);font:700 11px 'JetBrains Mono',monospace}
 .pb.ok{color:#04140d;background:var(--acc);border-color:var(--acc)}
-#scr{position:relative}.ln.wvl{height:auto!important;max-height:none!important;overflow:visible;white-space:normal}#wv{display:block;width:100%;height:118px;margin:2px 0 4px;background:#0b0d11;border-radius:4px}.fxp{position:absolute;left:4px;right:4px;bottom:4px;background:#11141a;border:1px solid var(--acc);border-radius:8px;padding:8px;white-space:normal;font-size:13px}
+#scr{position:relative}.frm label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:13px}.frm select{background:#11141a;color:#e8ecf3;border:1px solid #2a3040;border-radius:6px;padding:4px;max-width:62%}.rdp{margin:8px 0;font-size:13px;color:#46f27f;min-height:1.2em}.ln.wvl{height:auto!important;max-height:none!important;overflow:visible;white-space:normal}#wv{display:block;width:100%;height:118px;margin:2px 0 4px;background:#0b0d11;border-radius:4px}.fxp{position:absolute;left:4px;right:4px;bottom:4px;background:#11141a;border:1px solid var(--acc);border-radius:8px;padding:8px;white-space:normal;font-size:13px}
 .fxp .fd{min-height:3.2em;color:#b9bfcc;margin-bottom:6px}.fxp .fd b{color:var(--acc)}
 .fxp .fg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.fxp .fg span{padding:6px 0;text-align:center;border-radius:4px;background:#1b1f27;color:#ff7eb6}.fxp .fg span.on{background:var(--acc);color:#04140d;font-weight:700}
 #st{display:flex;justify-content:space-between;gap:8px;padding:4px 12px;font-size:12px;color:#8a91a0;min-height:22px}
@@ -508,7 +508,8 @@ function advance(tr,i,t){
  if(play.mode==='chain')return;
  if(tr.cue&&!(P.lq||0)){const q=tr.cue;tr.cue=null;if(q.stop||P.song[q.row][i]==null){tr.on=false;if(tr.voice)tr.voice.release(t);setTimeout(()=>{pos[i]=null;render()},Math.max(0,(t-ac.currentTime)*1000))}else tr.row=q.row;return}
  if(play.live)return;
- let r=tr.row+1;if(r>255||P.song[r][i]==null){r=tr.row;while(r>0&&P.song[r-1][i]!=null)r--}tr.row=r;
+ let r=tr.row+1;if(play.render&&(r>255||P.song[r][i]==null)){tr.on=false;if(play.tracks.every(x=>!x.on))play.renderEnd=t;return}
+ if(r>255||P.song[r][i]==null){r=tr.row;while(r>0&&P.song[r-1][i]!=null)r--}tr.row=r;
 }
 const pitchOf=tr=>{
  const I=getInst(tr.ins==null?0:tr.ins),on=I.tsp!==0;let n=tr.base+(on?(tr.xp||0):0)+tr.tOff+tr.arpOff+tr.pit,d=0;
@@ -829,6 +830,7 @@ function projRows(){return[
  {l:'SAMPLES',show:()=>SAMPLES.length+' ('+NB+' intégrés)'},
  {l:'CHARGER WAV',show:()=>'EDIT ▸',act:pickSample},
  {l:'SAUVEGARDER',show:()=>'EDIT ▸',act:()=>toast(save()?'SAUVEGARDÉ':'ÉCHEC SAUVEGARDE')},
+ {l:'RENDU WAV',show:()=>'EDIT ▸',act:renderModal},
  {l:'EXPORTER',show:()=>'EDIT ▸',act:exportModal},
  {l:'IMPORTER',show:()=>'EDIT ▸',act:importModal},
  {l:'NETTOYER',show:()=>'EDIT ▸',act:()=>confirmModal('Libérer les chaînes et phrases inutilisées ?',clearUnused)},
@@ -1035,9 +1037,9 @@ function seBuffer(a,b){const n=seLen();a=a==null?0:a;b=b==null?n:b;const len=Mat
 function seStopPv(){if(SE.pv){try{SE.pv.src.stop()}catch(e){}SE.pv=null}}
 function sePreview(){initAudio();if(!seLen())return;seStopPv();let s=SE.s,e=SE.e;if(e-s<16){s=0;e=seLen()}const b=ac.createBufferSource();b.buffer=seBuffer(s,e);b.connect(master);const t0=ac.currentTime+.02;b.start(t0);SE.pv={src:b,s,t0,end:t0+(e-s)/SE.sr};b.onended=()=>{if(SE.pv&&SE.pv.src===b)SE.pv=null};seAnim()}
 function seAnim(){if(V.view!=='sedit')return;seDraw();if(SE.pv||SE.rec||(SE.zoom&&Date.now()<SE.zoom.until))requestAnimationFrame(seAnim)}
-function wavEncode(ch,sr){const n=ch[0].length,nc=ch.length,buf=new ArrayBuffer(44+n*nc*2),d=new DataView(buf),W=(o,s)=>{for(let i=0;i<s.length;i++)d.setUint8(o+i,s.charCodeAt(i))};
- W(0,'RIFF');d.setUint32(4,36+n*nc*2,true);W(8,'WAVE');W(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,nc,true);d.setUint32(24,sr,true);d.setUint32(28,sr*nc*2,true);d.setUint16(32,nc*2,true);d.setUint16(34,16,true);W(36,'data');d.setUint32(40,n*nc*2,true);
- let o=44;for(let i=0;i<n;i++)for(let c=0;c<nc;c++){d.setInt16(o,clamp(Math.round(ch[c][i]*32767),-32768,32767),true);o+=2}return buf}
+function wavEncode(ch,sr,bits){bits=bits===24?24:16;const B=bits/8,n=ch[0].length,nc=ch.length,buf=new ArrayBuffer(44+n*nc*B),d=new DataView(buf),W=(o,s)=>{for(let i=0;i<s.length;i++)d.setUint8(o+i,s.charCodeAt(i))};
+ W(0,'RIFF');d.setUint32(4,36+n*nc*B,true);W(8,'WAVE');W(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,nc,true);d.setUint32(24,sr,true);d.setUint32(28,sr*nc*B,true);d.setUint16(32,nc*B,true);d.setUint16(34,bits,true);W(36,'data');d.setUint32(40,n*nc*B,true);
+ let o=44;if(B===2){for(let i=0;i<n;i++)for(let c=0;c<nc;c++){d.setInt16(o,clamp(Math.round(ch[c][i]*32767),-32768,32767),true);o+=2}}else{for(let i=0;i<n;i++)for(let c=0;c<nc;c++){const v=clamp(Math.round(ch[c][i]*8388607),-8388608,8388607);d.setUint8(o,v&255);d.setUint8(o+1,(v>>8)&255);d.setUint8(o+2,(v>>16)&255);o+=3}}return buf}
 async function seSave(over){
  if(!seLen()||seLen()<2){toast('SAMPLE VIDE');return}
  const data=wavEncode(SE.ch,SE.sr),buf=seBuffer(),rec={name:SE.name,data,ls:SE.ls,le:SE.le,sl:SE.sl.slice()};
@@ -1096,6 +1098,65 @@ function closeMod(){mod.classList.remove('on')}
 mod.addEventListener('click',e=>{if(e.target===mod)closeMod()});
 function confirmModal(q,ok){openMod('<h2>Confirmer</h2><p>'+esc(q)+'</p><div class="row"><button class="p" id="ok">Oui</button><button data-x>Annuler</button></div>');$('#ok').onclick=()=>{ok();closeMod();render()}}
 function exportModal(){const j=JSON.stringify(P);openMod('<h2>Exporter le projet</h2><p>Copie ce texte et garde-le dans un fichier ou une note. Les WAV chargés ne sont pas inclus.</p><textarea id="ex" readonly></textarea><div class="row"><button class="p" id="cp">Copier</button><button data-x>Fermer</button></div>');$('#ex').value=j;$('#cp').onclick=()=>{navigator.clipboard.writeText(j).then(()=>toast('COPIÉ')).catch(()=>{$('#ex').select();toast('SÉLECTIONNÉ, COPIE À LA MAIN')})}}
+/* ---------- rendu WAV (temps réel, capté dans le graphe audio) ---------- */
+const RD={type:0,from:0,tail:2,bits:16,job:null,out:null};
+const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zipStore(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+ files.forEach(f=>{const nm=enc.encode(f.name),u=new Uint8Array(f.data),crc=crc32(u),h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint32(14,crc,true);h.setUint32(18,u.length,true);h.setUint32(22,u.length,true);h.setUint16(26,nm.length,true);
+  parts.push(h.buffer,nm,u);const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint32(16,crc,true);c.setUint32(20,u.length,true);c.setUint32(24,u.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);cd.push(c.buffer,nm);off+=30+nm.length+u.length});
+ const cdl=cd.reduce((a,x)=>a+(x.byteLength||x.length),0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cdl,true);e.setUint32(16,off,true);
+ return new Blob(parts.concat(cd,[e.buffer]),{type:'application/zip'})}
+function renderModal(){
+ const sel=(id,opts,cur)=>'<select id="'+id+'">'+opts.map(([v,l])=>'<option value="'+v+'"'+(String(v)===String(cur)?' selected':'')+'>'+l+'</option>').join('')+'</select>';
+ openMod('<h2>Rendu WAV</h2><p>Le morceau est joué en temps réel et enregistré à la source (le volume du téléphone n\'a pas d\'effet). Garde l\'écran allumé. Chaque piste s\'arrête à la fin de sa colonne de chaînes.</p>'
+ +'<div class="frm"><label>Contenu '+sel('rdt',[[0,'Morceau (mix stéréo)'],[1,'Pistes séparées (8 + retour FX, .zip)']],RD.type)+'</label>'
+ +'<label>Départ '+sel('rdf',[[0,'Ligne 00'],[1,'Ligne du curseur SONG ('+hex(V.song.r)+')']],RD.from)+'</label>'
+ +'<label>Queue (reverb, delay) '+sel('rdq',[[0,'aucune'],[1,'1 s'],[2,'2 s'],[4,'4 s'],[8,'8 s']],RD.tail)+'</label>'
+ +'<label>Résolution '+sel('rdb',[[16,'16 bits'],[24,'24 bits']],RD.bits)+'</label></div>'
+ +'<div id="rdp" class="rdp"></div><div class="row"><button class="p" id="rdgo">Lancer</button><button data-x>Fermer</button></div>');
+ $('#rdgo').onclick=()=>{RD.type=+$('#rdt').value;RD.from=+$('#rdf').value;RD.tail=+$('#rdq').value;RD.bits=+$('#rdb').value;renderStart()};
+}
+function renderStart(){
+ initAudio();if(!ac||RD.job)return;stopPlay();if(typeof seqStop==='function')seqStop();
+ const start=RD.from?V.song.r:0;if(!P.song[start].some(x=>x!=null)){toast('LIGNE '+hex(start)+' VIDE');return}
+ const taps=RD.type?trackG.concat([null]):[ana];const sr=ac.sampleRate,z=ac.createGain();z.gain.value=0;z.connect(ac.destination);
+ let fxSum=null;if(RD.type){fxSum=ac.createGain();dlyRet.connect(fxSum);rvRet.connect(fxSum);taps[8]=fxSum}
+ const recs=taps.map(node=>{const sp=ac.createScriptProcessor(4096,2,2),R={sp,node,chunks:[]};sp.onaudioprocess=ev=>{const ib=ev.inputBuffer;R.chunks.push([ev.playbackTime,new Float32Array(ib.getChannelData(0)),new Float32Array(ib.getChannelData(Math.min(1,ib.numberOfChannels-1)))])};node.connect(sp);sp.connect(z);return R});
+ const oldR=V.song.r;V.song.r=start;startPlay('song');V.song.r=oldR;play.render=true;
+ const job=RD.job={recs,z,fxSum,t0:play.nextT,sr,wl:null,timer:0};
+ if(navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>job.wl=w).catch(()=>{});
+ $('#rdgo').textContent='Annuler';$('#rdgo').onclick=()=>renderFinish(true);
+ job.timer=setInterval(()=>{const el=ac.currentTime-job.t0,pr=$('#rdp');
+  if(play&&play.render&&play.renderEnd==null&&el>600){play.renderEnd=ac.currentTime;toast('LIMITE 10 MIN')}
+  const end=play&&play.renderEnd!=null?play.renderEnd+RD.tail:null;
+  if(pr)pr.textContent=(end?'Queue… ':'● Enregistrement ')+Math.max(0,el).toFixed(1)+' s';
+  if(!play||(end&&ac.currentTime>end+.35))renderFinish(false,end)},150);
+ render();
+}
+function renderFinish(cancel,end){
+ const job=RD.job;if(!job)return;RD.job=null;clearInterval(job.timer);
+ if(end==null&&play&&play.renderEnd!=null)end=play.renderEnd+RD.tail;if(end==null)end=ac.currentTime;
+ stopPlay();job.recs.forEach(R=>{try{R.node.disconnect(R.sp);R.sp.disconnect()}catch(e){}});try{job.fxSum&&(dlyRet.disconnect(job.fxSum),rvRet.disconnect(job.fxSum))}catch(e){}job.z.disconnect();
+ if(job.wl)job.wl.release().catch(()=>{});
+ const b=$('#rdgo');if(b){b.textContent='Lancer';b.onclick=()=>renderStart()}
+ if(cancel){$('#rdp')&&($('#rdp').textContent='Annulé.');render();return}
+ const sr=job.sr,N=Math.max(1,Math.round((end-job.t0)*sr));
+ const out=job.recs.map(R=>{const L=new Float32Array(N),Rr=new Float32Array(N);R.chunks.forEach(([pt,a,c])=>{const o=Math.round((pt-job.t0)*sr);for(let i=0;i<a.length;i++){const k=o+i;if(k>=0&&k<N){L[k]=a[i];Rr[k]=c[i]}}});return[L,Rr]});
+ const date=new Date().toISOString().slice(0,16).replace(/[-:T]/g,''),base='tracker-'+date;
+ let files;if(RD.type)files=out.map((ch,i)=>({name:base+'-'+(i<8?'piste'+(i+1):'fx')+'.wav',data:wavEncode(ch,sr,RD.bits)})).filter((f,i)=>out[i][0].some(v=>v!==0));
+ else files=[{name:base+'.wav',data:wavEncode(out[0],sr,RD.bits)}];
+ RD.out={files,ch:RD.type?null:out[0],sr,zip:RD.type?zipStore(files):null,base};
+ const pr=$('#rdp');if(pr)pr.innerHTML='Terminé : '+(N/sr).toFixed(1)+' s, '+(RD.type?files.length+' fichiers':'1 fichier')+'.<div class="row"><button class="p" id="rdsh">Partager</button><button id="rddl">Télécharger</button>'+(RD.type?'':'<button id="rdsm">→ Sample</button>')+'</div>';
+ $('#rdsh')&&($('#rdsh').onclick=renderShare);$('#rddl')&&($('#rddl').onclick=renderDownload);$('#rdsm')&&($('#rdsm').onclick=renderToSample);
+ toast('RENDU TERMINÉ');render();
+}
+function renderBlobs(){const O=RD.out;return O.zip?[new File([O.zip],O.base+'-pistes.zip',{type:'application/zip'})]:O.files.map(f=>new File([f.data],f.name,{type:'audio/wav'}))}
+async function renderShare(){const fs=renderBlobs();try{if(navigator.canShare&&navigator.canShare({files:fs})){await navigator.share({files:fs,title:'Rendu tracker'});return}}catch(e){if(e&&e.name==='AbortError')return}renderDownload()}
+function renderDownload(){renderBlobs().forEach(f=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)});toast('TÉLÉCHARGEMENT')}
+async function renderToSample(){const O=RD.out;if(!O||!O.ch)return;const f=O.files[0],buf=ac.createBuffer(2,O.ch[0].length,O.sr);buf.copyToChannel(O.ch[0],0);buf.copyToChannel(O.ch[1],1);
+ const S={name:'RENDU '+O.base.slice(-4),data:f.data,buf,ls:-1,le:-1,sl:[]};SAMPLES.push(S);S.key=await idbAdd({name:S.name,data:f.data});toast('AJOUTÉ AUX SAMPLES : '+S.name)}
 function importModal(){openMod('<h2>Importer un projet</h2><p>Colle un export, ou choisis un fichier .json.</p><textarea id="im" placeholder="{&quot;v&quot;:1,…}"></textarea><div class="row"><button class="p" id="go">Importer</button><label>Fichier…<input type="file" id="imf" accept=".json,.txt,application/json" hidden></label><button data-x>Annuler</button></div>');
  $('#imf').onchange=async e=>{const f=e.target.files[0];if(f)$('#im').value=await f.text()};
  $('#go').onclick=()=>{try{const p=JSON.parse($('#im').value);if(!p.song||p.song.length!==256)throw 0;stopPlay();seqStop();P=ensureSeq(fixInst(p));applyMix();buildIR();dirty();closeMod();toast('IMPORTÉ');render()}catch(e){toast('EXPORT INVALIDE')}}}
@@ -1106,6 +1167,7 @@ function helpModal(){openMod(`<h2>Commandes (d'après le M8)</h2><dl>
 <dt>EDIT + ◀▶ / ▲▼</dt><dd>Petit / grand pas. Sur une colonne d'effet, EDIT + ▲▼ ouvre l'aide des effets : flèches pour choisir, relâcher EDIT pour insérer.</dd>
 <dt>EDIT + OPTION</dt><dd>Efface (coupe). Sur une note vide : NOTE OFF. Dans INS, MIX, EFX, PRJ : valeur par défaut.</dd>
 <dt>SHIFT + OPTION</dt><dd>Mode sélection. Puis OPTION copie, EDIT + OPTION coupe, SHIFT + EDIT colle. SHIFT + OPTION puis EDIT sur une chaîne, phrase ou instrument : clone (double appui sur une chaîne : clone profond avec ses phrases).</dd>
+<dt>RENDU WAV</dt><dd>PRJ ▸ RENDU WAV. Joue le morceau en temps réel et l'enregistre : mix stéréo, ou pistes séparées (8 pistes + retour delay/reverb, dans un .zip). Chaque piste s'arrête à la fin de sa colonne de chaînes ; la queue laisse finir reverb et delay. Les mutes et solos sont respectés. Ensuite : Partager (vers une autre app), Télécharger, ou → Sample (pour le réutiliser dans le tracker).</dd>
 <dt>SAMPLE EDITOR</dt><dd>INS (type SAMPLER) ▸ ÉDITER / REC. SÉLECTION et BOUCLE ont deux colonnes (◀▶) : début et fin. EDIT + ◀▶ règle finement (zoom auto), EDIT + ▲▼ grossièrement, OPTION + ▲▼ / ◀▶ cale sur le tempo (4 pas / 1 pas). SLICE : EDIT ajoute un marqueur au début de la sélection, ou à la tête de lecture pendant l'écoute (lazy chop : lance PLAY puis tape EDIT en rythme) ; EDIT + OPTION le supprime. PROCESS : choisir avec EDIT + ◀▶, appliquer avec EDIT (sur la sélection, ou tout le sample si rien n'est sélectionné). ANNULER garde 6 étapes. REC : MICRO, SORTIE (resampling), SORTIE + SONG (lance le morceau). SAUVER crée un nouveau sample ; ÉCRASER remplace un sample importé. OPTION seul : retour à INS. Dans INS, SLICES = FICHIER joue la slice selon la note (C-4 = 00, C#4 = 01…) ; l'effet SLI XX joue la slice XX. Si BOUCLE est activée dans INS, la boucle du fichier est utilisée.</dd>
 <dt>Mode LIVE</dt><dd>Dans SONG, SHIFT + ◀ entre ou sort du mode live. PLAY sur une case met la chaîne en attente pour sa piste ; elle démarre à la fin de la chaîne en cours (ou sur la grille de LIVE QUANTIZE dans PRJ : 01-40 pas ; une piste arrêtée démarre sur la mesure suivante). En live, chaque piste boucle sa chaîne. SHIFT + PLAY : arrête la piste (ou annule l'attente) ; sur une piste déjà arrêtée, arrête tout. ◀ + PLAY : met toute la ligne en attente (aussi hors live). Les cases en attente clignotent, les pistes qui jouent sont en vert.</dd>
 <dt>SCALE (gammes)</dt><dd>SHIFT + ▲ depuis GRV, onglet SCL, ou PRJ ▸ SCALE. 16 gammes par projet ; la gamme 00 est celle par défaut (PRJ ▸ SCALE). TONALITÉ = note de base. Pour chaque degré : EN (ON / --) et un décalage de −24.00 à +24.00 demi-tons (micro-tonal). PRÉRÉGLAGE : choisir avec EDIT + ◀▶, appliquer avec EDIT. Les notes jouées (transposition de projet et de chaîne, ARP, PIT, tables) sont ramenées sur la gamme, et la saisie des notes saute les degrés absents. Effets SCA XY (piste) et SCG XY (global) : X tonalité, Y gamme. TRANSP. = OFF dans INS ignore gamme et transpositions (batterie).</dd>
@@ -1569,7 +1631,7 @@ function frame(){
 fit();render();requestAnimationFrame(frame);
 try{if(localStorage.getItem('tracker.mode')==='seq')setMode('seq')}catch(e){}
 window.TRK={get P(){return P},get ac(){return ac},get mode(){return V.mode},initAudio,getInst,mkVoice,dirty,openMod,closeMod,setMode,nextMode,immMenu,goFull,esc,vib,hex,editIns:orcaIns,instName:id=>hex(id)+' '+(P.inst[id]?instDesc(P.inst[id]):'(vide : WAV)'),setBpm:v=>{P.bpm=clamp(Math.round(v),40,300);applyMix();dirty()}};
-window.__dbg=()=>({SAMPLES,SE,get play(){return play},trigger,tickTrack,mkTr,ac,ana,miReady,miErr,audition,initAudio,enter,render,V,P});
+window.__dbg=()=>({renderModal,SAMPLES,SE,get play(){return play},trigger,tickTrack,mkTr,ac,ana,miReady,miErr,audition,initAudio,enter,render,V,P});
 try{if(!localStorage.getItem('tracker.vu')){localStorage.setItem('tracker.vu','1');setTimeout(helpModal,300)}}catch(e){}
 }
 </script>
