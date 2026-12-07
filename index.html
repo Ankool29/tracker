@@ -933,7 +933,7 @@ document.querySelectorAll('.k').forEach(el=>{const b=el.dataset.b;
 });
 document.addEventListener('contextmenu',e=>e.preventDefault());
 const KM={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',z:'opt',Z:'opt',x:'edit',X:'edit',Shift:'shift',' ':'play'};
-addEventListener('keydown',e=>{if($('#mod').classList.contains('on'))return;if(V.mode==='orca'&&!V.oins)return;if(V.mode==='seq'){if(e.key===' '&&!e.repeat){e.preventDefault();seqPlay?seqStop():seqStart();render()}return}const b=KM[e.key];if(!b)return;e.preventDefault();if(e.repeat){if(ARW[b]){arrow(b);render()}return}press(b)});
+addEventListener('keydown',e=>{if($('#mod').classList.contains('on'))return;if(V.mode==='micro')return;if(V.mode==='orca'&&!V.oins)return;if(V.mode==='seq'){if(e.key===' '&&!e.repeat){e.preventDefault();seqPlay?seqStop():seqStart();render()}return}const b=KM[e.key];if(!b)return;e.preventDefault();if(e.repeat){if(ARW[b]){arrow(b);render()}return}press(b)});
 addEventListener('keyup',e=>{const b=KM[e.key];if(b)release(b)});
 
 /* tactile sur l'écran */
@@ -1447,8 +1447,8 @@ function goFull(){
 function leaveFull(){const d=document;d.body.classList.remove('imm');try{if(d.fullscreenElement)d.exitFullscreen()}catch(e){}setTimeout(()=>{fit();render()},300)}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('imm')){document.body.classList.remove('imm');fit();render()}});
 $('#fsb').addEventListener('click',goFull);$('#fs1').addEventListener('click',goFull);
-function immMenu(){const L=[['trk','Aller au tracker'],['seq','Aller au séquenceur'],['orca','Aller à Orca']].filter(x=>x[0]!==V.mode);openMod('<h2>Menu</h2><div class="row">'+L.map((x,i)=>'<button class="'+(i?'':'p')+'" data-im="'+x[0]+'">'+x[1]+'</button>').join('')+'<button id="im2">Quitter le plein écran</button><button id="im3">Aide</button><button data-x>Fermer</button></div>');
- box.querySelectorAll('[data-im]').forEach(b=>b.onclick=()=>{closeMod();setMode(b.dataset.im)});$('#im2').onclick=()=>{closeMod();leaveFull()};$('#im3').onclick=()=>{closeMod();V.mode==='seq'?seqHelp():V.mode==='orca'&&window.ORCA?ORCA.help():helpModal()}}
+function immMenu(){const L=[['trk','Aller au tracker'],['seq','Aller au séquenceur'],['orca','Aller à Orca'],['micro','Atelier micro']].filter(x=>x[0]!==V.mode);openMod('<h2>Menu</h2><div class="row">'+L.map((x,i)=>'<button class="'+(i?'':'p')+'" data-im="'+x[0]+'">'+x[1]+'</button>').join('')+'<button id="im2">Quitter le plein écran</button><button id="im3">Aide</button><button data-x>Fermer</button></div>');
+ box.querySelectorAll('[data-im]').forEach(b=>b.onclick=()=>{closeMod();setMode(b.dataset.im)});$('#im2').onclick=()=>{closeMod();leaveFull()};$('#im3').onclick=()=>{closeMod();V.mode==='seq'?seqHelp():V.mode==='micro'&&window.MICRO?MICRO.help():V.mode==='orca'&&window.ORCA?ORCA.help():helpModal()}}
 let lastHead=0;
 function headTap(){if(!document.body.classList.contains('imm'))return;const n=performance.now();if(n-lastHead<350){lastHead=0;immMenu()}else lastHead=n}
 $('#oled').addEventListener('click',headTap);$('#st').addEventListener('click',headTap);
@@ -1547,7 +1547,7 @@ function miPanel(I,rows,cur){
 /* ---------- rendu ---------- */
 let msg='';
 function toast(s){msg=s;clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},1600);renderStatus()}
-function renderStatus(){if(V.mode==='orca'&&!V.oins)return;if(V.mode==='seq'){renderSeq();return}
+function renderStatus(){if(V.mode==='micro')return;if(V.mode==='orca'&&!V.oins)return;if(V.mode==='seq'){renderSeq();return}
  $('#msg').innerHTML=msg?'<b>'+esc(msg)+'</b>':sel?'<b>SÉLECTION</b> OPT copie · EDIT coupe':esc(hint());
  $('#mods').textContent=['shift','opt','edit'].filter(k=>H[k]).map(k=>k.toUpperCase()).join('+');
 }
@@ -1569,6 +1569,7 @@ function gridLines(view,head,rowLbl,playRow){
  return L;
 }
 function render(){
+ if(V.mode==='micro'){window.MICRO&&MICRO.draw();return}
  if(V.mode==='orca'&&!V.oins){window.ORCA&&ORCA.draw();return}
  if(V.mode==='seq'){renderSeq();return}
  let L=[];const v=V.view,pl=isPlaying()?play.mode:null;
@@ -1608,10 +1609,10 @@ function render(){
  $('#bpm').innerHTML=(V.oins&&window.ORCA&&ORCA.playing()?'<span style="color:#46f27f">▶ ORCA</span>':isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM';
  renderStatus();
 }
-function setMode(m){if(m==='orca'&&!window.ORCA)m='trk';V.oins=false;V.mode=m;stopPlay();seqStop();if(window.ORCA)ORCA.stop();const q=m==='seq',o=m==='orca',t=!q&&!o;$('#mode').textContent=q?'SÉQ':o?'ORCA':'TRK';$('#tabs').hidden=!t;['#scr','#st','#pad'].forEach(x=>$(x).hidden=!t);$('#seq').hidden=!q;document.body.classList.toggle('sq',q);document.body.classList.toggle('oc',o);try{localStorage.setItem('tracker.mode',m)}catch(e){}if(window.ORCA)ORCA.show(o);if(t)fit();render()}
+function setMode(m){if(m==='orca'&&!window.ORCA)m='trk';if(m==='micro'&&!window.MICRO)m='trk';V.oins=false;V.mode=m;stopPlay();seqStop();if(window.ORCA)ORCA.stop();const q=m==='seq',o=m==='orca',mc=m==='micro',t=!q&&!o&&!mc;$('#mode').textContent=q?'SÉQ':o?'ORCA':mc?'MICRO':'TRK';document.body.classList.toggle('mc',mc);if(window.MICRO)MICRO.show(mc);$('#tabs').hidden=!t;['#scr','#st','#pad'].forEach(x=>$(x).hidden=!t);$('#seq').hidden=!q;document.body.classList.toggle('sq',q);document.body.classList.toggle('oc',o);try{localStorage.setItem('tracker.mode',m)}catch(e){}if(window.ORCA)ORCA.show(o);if(t)fit();render()}
 function orcaIns(id){if(V.mode!=='orca')return;V.oins=true;V.pool.r=id;V.inst.id=id;V.view='pool';enter('inst');$('#orca').hidden=true;$('#tabs').hidden=false;['#scr','#st','#pad'].forEach(x=>$(x).hidden=false);document.body.classList.remove('oc');$('#mode').textContent='◀ ORCA';fit();render();toast('INS '+hex(id)+' · PLAY = ORCA · EDIT+PLAY = ÉCOUTER')}
 function orcaBack(){V.oins=false;sel=null;$('#tabs').hidden=true;['#scr','#st','#pad'].forEach(x=>$(x).hidden=true);$('#orca').hidden=false;document.body.classList.add('oc');$('#mode').textContent='ORCA';render()}
-const nextMode=()=>V.oins?orcaBack():setMode(V.mode==='trk'?'seq':V.mode==='seq'?'orca':'trk');
+const nextMode=()=>V.oins?orcaBack():setMode(V.mode==='trk'?'seq':V.mode==='seq'?'orca':V.mode==='orca'?'micro':'trk');
 $('#mode').addEventListener('click',nextMode);
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){enter(b.dataset.v);render()}});
 function fit(){const w=scr.clientWidth-18,h=scr.clientHeight-14;const fs=Math.min(w/(34*.6),h/(19*1.28),20);document.documentElement.style.setProperty('--fs',Math.max(9,fs).toFixed(1)+'px')}
@@ -1630,10 +1631,10 @@ function frame(){
 }
 fit();render();requestAnimationFrame(frame);
 try{if(localStorage.getItem('tracker.mode')==='seq')setMode('seq')}catch(e){}
-window.TRK={get P(){return P},get ac(){return ac},get mode(){return V.mode},initAudio,getInst,mkVoice,dirty,openMod,closeMod,setMode,nextMode,immMenu,goFull,esc,vib,hex,editIns:orcaIns,instName:id=>hex(id)+' '+(P.inst[id]?instDesc(P.inst[id]):'(vide : WAV)'),setBpm:v=>{P.bpm=clamp(Math.round(v),40,300);applyMix();dirty()}};
+window.TRK={openScale:i=>{setMode('trk');V.scale.id=i;enter('scale');render()},toast,get P(){return P},get ac(){return ac},get mode(){return V.mode},initAudio,getInst,mkVoice,dirty,openMod,closeMod,setMode,nextMode,immMenu,goFull,esc,vib,hex,editIns:orcaIns,instName:id=>hex(id)+' '+(P.inst[id]?instDesc(P.inst[id]):'(vide : WAV)'),setBpm:v=>{P.bpm=clamp(Math.round(v),40,300);applyMix();dirty()}};
 window.__dbg=()=>({renderModal,SAMPLES,SE,get play(){return play},trigger,tickTrack,mkTr,ac,ana,miReady,miErr,audition,initAudio,enter,render,V,P});
 try{if(!localStorage.getItem('tracker.vu')){localStorage.setItem('tracker.vu','1');setTimeout(helpModal,300)}}catch(e){}
 }
 </script>
-<script src="orca.js"></script>
+<script src="orca.js"></script><script src="micro.js"></script>
 <script>try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}</script></body></html>
