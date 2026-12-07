@@ -838,8 +838,10 @@ function projRows(){return[
 
 /* ---------- navigation ---------- */
 const ROW=['song','chain','phrase','inst','table'];
+const OKV=['pool','inst','imod','table','sedit'];const tabList=()=>V.oins?TABS.filter(t=>OKV.includes(t[0])):TABS;
 const TABS=[['proj','PRJ'],['song','SNG'],['chain','CHN'],['phrase','PHR'],['scale','SCL'],['groove','GRV'],['pool','POL'],['inst','INS'],['imod','MOD'],['table','TBL'],['mix','MIX'],['fxs','EFX']];
 function enter(to){
+ if(V.oins&&!OKV.includes(to)){toast('DEPUIS ORCA : POOL, INS, MOD, TBL');return}
  if(to==='chain'&&V.view==='song'){const c=P.song[V.song.r][V.song.c];if(c!=null)V.chain.id=c;V.track=V.song.c}
  if(to==='phrase'&&V.view==='chain'){const p=GRID.chain.get(V.chain.r,0);if(p!=null)V.phrase.id=p}
  if(to==='inst'&&V.view==='phrase')V.inst.id=phraseIns(V.phrase.r);
@@ -887,7 +889,7 @@ function optArrow(dir){
  V[vk].id=clamp(V[vk].id+st,0,lim);
 }
 function editArrow(dir){if(V.view==='pool'&&V.pool.c===0){poolEditArrow(dir);return}changeValue(dir==='right'||dir==='up'?1:-1,dir==='up'||dir==='down')}
-function togglePlay(){if(V.view==='sedit'){if(SE.pv)seStopPv();else sePreview();return}if(isPlaying()){stopPlay();return}if(V.view==='pool'){audition(48,V.pool.r);return}const m=V.view==='chain'?'chain':['phrase','inst','imod','table','groove','scale','pool'].includes(V.view)?'phrase':'song';startPlay(m)}
+function togglePlay(){if(V.oins){ORCA.toggle();return}if(V.view==='sedit'){if(SE.pv)seStopPv();else sePreview();return}if(isPlaying()){stopPlay();return}if(V.view==='pool'){audition(48,V.pool.r);return}const m=V.view==='chain'?'chain':['phrase','inst','imod','table','groove','scale','pool'].includes(V.view)?'phrase':'song';startPlay(m)}
 
 /* ---------- entrées ---------- */
 const H={};let editUsed=false,optUsed=false;const rep={};
@@ -912,7 +914,7 @@ function press(b){
   else if(V.view==='song'&&H.shift&&V.live){editUsed=true;liveStop(V.song.c)}
   else if(V.view==='song'&&H.left){cueRow(V.song.r)}
   else if(V.view==='song'&&V.live){const r=V.song.r,c=V.song.c;liveCue(c,r);toast(P.song[r][c]==null?'ARRÊT PISTE '+(c+1)+' EN ATTENTE':'CHAÎNE '+hex(P.song[r][c])+' EN ATTENTE')}
-  else if(H.shift){if(isPlaying())stopPlay();else startPlay('song')}else togglePlay()}
+  else if(H.shift&&!V.oins){if(isPlaying())stopPlay();else startPlay('song')}else togglePlay()}
  setKey(b,true);render();
 }
 function release(b){
@@ -929,7 +931,7 @@ document.querySelectorAll('.k').forEach(el=>{const b=el.dataset.b;
 });
 document.addEventListener('contextmenu',e=>e.preventDefault());
 const KM={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',z:'opt',Z:'opt',x:'edit',X:'edit',Shift:'shift',' ':'play'};
-addEventListener('keydown',e=>{if($('#mod').classList.contains('on'))return;if(V.mode==='orca')return;if(V.mode==='seq'){if(e.key===' '&&!e.repeat){e.preventDefault();seqPlay?seqStop():seqStart();render()}return}const b=KM[e.key];if(!b)return;e.preventDefault();if(e.repeat){if(ARW[b]){arrow(b);render()}return}press(b)});
+addEventListener('keydown',e=>{if($('#mod').classList.contains('on'))return;if(V.mode==='orca'&&!V.oins)return;if(V.mode==='seq'){if(e.key===' '&&!e.repeat){e.preventDefault();seqPlay?seqStop():seqStart();render()}return}const b=KM[e.key];if(!b)return;e.preventDefault();if(e.repeat){if(ARW[b]){arrow(b);render()}return}press(b)});
 addEventListener('keyup',e=>{const b=KM[e.key];if(b)release(b)});
 
 /* tactile sur l'écran */
@@ -1483,7 +1485,7 @@ function miPanel(I,rows,cur){
 /* ---------- rendu ---------- */
 let msg='';
 function toast(s){msg=s;clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},1600);renderStatus()}
-function renderStatus(){if(V.mode==='orca')return;if(V.mode==='seq'){renderSeq();return}
+function renderStatus(){if(V.mode==='orca'&&!V.oins)return;if(V.mode==='seq'){renderSeq();return}
  $('#msg').innerHTML=msg?'<b>'+esc(msg)+'</b>':sel?'<b>SÉLECTION</b> OPT copie · EDIT coupe':esc(hint());
  $('#mods').textContent=['shift','opt','edit'].filter(k=>H[k]).map(k=>k.toUpperCase()).join('+');
 }
@@ -1505,7 +1507,7 @@ function gridLines(view,head,rowLbl,playRow){
  return L;
 }
 function render(){
- if(V.mode==='orca'){window.ORCA&&ORCA.draw();return}
+ if(V.mode==='orca'&&!V.oins){window.ORCA&&ORCA.draw();return}
  if(V.mode==='seq'){renderSeq();return}
  let L=[];const v=V.view,pl=isPlaying()?play.mode:null;
  if(v==='song'){
@@ -1530,7 +1532,7 @@ function render(){
   L=gridLines('table',['<span class="t">TABLE '+hex(V.table.id)+'</span>  ins '+hex(V.table.id)+' · '+ticFmt(tblMode(P.tables[V.table.id]||mkTable(),getInst(V.table.id))),'  TR V  FX1    FX2    FX3'],r=>r.toString(16).toUpperCase(),()=>false);
  }else{
   const rows=rowsOf(v),cv=V[v];cv.r=clamp(cv.r,0,rows.length-1);
-  if(panelMode()){scr.innerHTML=miPanel(P.inst[V.inst.id]||DEF,rows,cv.r);$('#tabs').innerHTML=TABS.map(([k,l])=>'<button data-v="'+k+'" class="'+(k===v?'on':'')+'">'+l+'</button>').join('');{const o=document.querySelector('#tabs .on');o&&o.scrollIntoView({inline:'nearest',block:'nearest'})}$('#bpm').innerHTML=(isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM';renderStatus();return}
+  if(panelMode()){scr.innerHTML=miPanel(P.inst[V.inst.id]||DEF,rows,cv.r);$('#tabs').innerHTML=tabList().map(([k,l])=>'<button data-v="'+k+'" class="'+(k===v?'on':'')+'">'+l+'</button>').join('');{const o=document.querySelector('#tabs .on');o&&o.scrollIntoView({inline:'nearest',block:'nearest'})}$('#bpm').innerHTML=(V.oins&&window.ORCA&&ORCA.playing()?'<span style="color:#46f27f">▶ ORCA</span>':isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM';renderStatus();return}
   const title={sedit:'SAMPLE EDITOR',scale:'SCALE '+hex(V.scale.id),imod:'MODULATION '+hex(V.inst.id),inst:'INSTRUMENT '+hex(V.inst.id),mix:'MIXEUR',proj:'PROJET',fxs:'EFFETS'}[v];
   L.push('<span class="t">'+title+'</span>');if(v==='sedit')L.push('<canvas id="wv"></canvas>');else L.push('');
   const WN=v==='sedit'?13:16,top=clamp(cv.r-(WN>>1),0,Math.max(0,rows.length-WN));
@@ -1540,12 +1542,14 @@ function render(){
    const c1=x.c2&&cv.c===1;L.push('<span class="kp'+(x.head?' mh':'')+'">'+PAD(x.l,15)+'</span><span class="c kx'+(r===cv.r&&!c1?' cur':'')+'" data-r="'+r+'" data-c="0">'+esc(x.show())+'</span>'+(x.c2?'  <span class="c kv'+(r===cv.r&&c1?' cur':'')+'" data-r="'+r+'" data-c="1">'+esc(x.c2.show())+'</span>':'')+bar)}
  }
  scr.innerHTML=L.map(l=>'<div class="ln'+(l.startsWith('<canvas')?' wvl':'')+'">'+l+'</div>').join('')+(V.fxp?fxPicker():'');if(v==='sedit'){seDraw();if(SE.zoom&&Date.now()<SE.zoom.until)requestAnimationFrame(seAnim)}
- $('#tabs').innerHTML=TABS.map(([k,l])=>'<button data-v="'+k+'" class="'+(k===v?'on':'')+'">'+l+'</button>').join('');{const o=document.querySelector('#tabs .on');o&&o.scrollIntoView({inline:'nearest',block:'nearest'})}
- $('#bpm').innerHTML=(isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM';
+ $('#tabs').innerHTML=tabList().map(([k,l])=>'<button data-v="'+k+'" class="'+(k===v?'on':'')+'">'+l+'</button>').join('');{const o=document.querySelector('#tabs .on');o&&o.scrollIntoView({inline:'nearest',block:'nearest'})}
+ $('#bpm').innerHTML=(V.oins&&window.ORCA&&ORCA.playing()?'<span style="color:#46f27f">▶ ORCA</span>':isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM';
  renderStatus();
 }
-function setMode(m){if(m==='orca'&&!window.ORCA)m='trk';V.mode=m;stopPlay();seqStop();if(window.ORCA)ORCA.stop();const q=m==='seq',o=m==='orca',t=!q&&!o;$('#mode').textContent=q?'SÉQ':o?'ORCA':'TRK';$('#tabs').hidden=!t;['#scr','#st','#pad'].forEach(x=>$(x).hidden=!t);$('#seq').hidden=!q;document.body.classList.toggle('sq',q);document.body.classList.toggle('oc',o);try{localStorage.setItem('tracker.mode',m)}catch(e){}if(window.ORCA)ORCA.show(o);if(t)fit();render()}
-const nextMode=()=>setMode(V.mode==='trk'?'seq':V.mode==='seq'?'orca':'trk');
+function setMode(m){if(m==='orca'&&!window.ORCA)m='trk';V.oins=false;V.mode=m;stopPlay();seqStop();if(window.ORCA)ORCA.stop();const q=m==='seq',o=m==='orca',t=!q&&!o;$('#mode').textContent=q?'SÉQ':o?'ORCA':'TRK';$('#tabs').hidden=!t;['#scr','#st','#pad'].forEach(x=>$(x).hidden=!t);$('#seq').hidden=!q;document.body.classList.toggle('sq',q);document.body.classList.toggle('oc',o);try{localStorage.setItem('tracker.mode',m)}catch(e){}if(window.ORCA)ORCA.show(o);if(t)fit();render()}
+function orcaIns(id){if(V.mode!=='orca')return;V.oins=true;V.pool.r=id;V.inst.id=id;V.view='pool';enter('inst');$('#orca').hidden=true;$('#tabs').hidden=false;['#scr','#st','#pad'].forEach(x=>$(x).hidden=false);document.body.classList.remove('oc');$('#mode').textContent='◀ ORCA';fit();render();toast('INS '+hex(id)+' · PLAY = ORCA · EDIT+PLAY = ÉCOUTER')}
+function orcaBack(){V.oins=false;sel=null;$('#tabs').hidden=true;['#scr','#st','#pad'].forEach(x=>$(x).hidden=true);$('#orca').hidden=false;document.body.classList.add('oc');$('#mode').textContent='ORCA';render()}
+const nextMode=()=>V.oins?orcaBack():setMode(V.mode==='trk'?'seq':V.mode==='seq'?'orca':'trk');
 $('#mode').addEventListener('click',nextMode);
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){enter(b.dataset.v);render()}});
 function fit(){const w=scr.clientWidth-18,h=scr.clientHeight-14;const fs=Math.min(w/(34*.6),h/(19*1.28),20);document.documentElement.style.setProperty('--fs',Math.max(9,fs).toFixed(1)+'px')}
@@ -1564,7 +1568,7 @@ function frame(){
 }
 fit();render();requestAnimationFrame(frame);
 try{if(localStorage.getItem('tracker.mode')==='seq')setMode('seq')}catch(e){}
-window.TRK={get P(){return P},get ac(){return ac},get mode(){return V.mode},initAudio,getInst,mkVoice,dirty,openMod,closeMod,setMode,nextMode,immMenu,goFull,esc,vib,hex,instName:id=>hex(id)+' '+(P.inst[id]?instDesc(P.inst[id]):'(vide : WAV)'),setBpm:v=>{P.bpm=clamp(Math.round(v),40,300);applyMix();dirty()}};
+window.TRK={get P(){return P},get ac(){return ac},get mode(){return V.mode},initAudio,getInst,mkVoice,dirty,openMod,closeMod,setMode,nextMode,immMenu,goFull,esc,vib,hex,editIns:orcaIns,instName:id=>hex(id)+' '+(P.inst[id]?instDesc(P.inst[id]):'(vide : WAV)'),setBpm:v=>{P.bpm=clamp(Math.round(v),40,300);applyMix();dirty()}};
 window.__dbg=()=>({SAMPLES,SE,get play(){return play},trigger,tickTrack,mkTr,ac,ana,miReady,miErr,audition,initAudio,enter,render,V,P});
 try{if(!localStorage.getItem('tracker.vu')){localStorage.setItem('tracker.vu','1');setTimeout(helpModal,300)}}catch(e){}
 }

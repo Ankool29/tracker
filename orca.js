@@ -212,7 +212,7 @@ const css=`
 #okb button{min-height:40px;border:0;border-radius:7px;background:var(--btn);color:#cfd3dc;font:700 15px 'JetBrains Mono',monospace;box-shadow:inset 0 -2px 0 #000;padding:0}
 #okb .op{color:var(--acc)}#okb .io{color:#ffcf5c}#okb .fn{font-size:10px;color:#9aa1b0}#okb .w2{grid-column:span 2}
 #okb .on{background:#e9edf5;color:#07080a}#okb .dn{background:var(--btn2);transform:translateY(1px)}
-#box .oc2{display:grid;grid-template-columns:auto 1fr auto auto;gap:4px 8px;align-items:center}
+#box .oc2{display:grid;grid-template-columns:auto 1fr auto auto auto;gap:4px 8px;align-items:center}
 #box .oc2 button{min-height:36px;padding:0 12px}#box .sel{outline:2px solid var(--acc)}
 @media (orientation:landscape){
  body.oc #top{display:none}
@@ -223,7 +223,7 @@ const css=`
 }`;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 const root=document.createElement('div');root.id='orca';root.hidden=true;
-root.innerHTML='<div id="oL"><div id="obar"><button id="omd">ORCA</button><button id="opl">▶ PLAY</button><button id="obm" aria-label="tempo moins">−</button><span id="obv"></span><button id="obp" aria-label="tempo plus">+</button><span id="ofr"></span><button id="ofs" aria-label="plein écran">⛶</button><button id="ome" aria-label="menu">⋯</button><button id="ohl" aria-label="aide">?</button></div><div id="ogw"><canvas id="ocv"></canvas></div><div id="ost"><span id="osl"></span><span id="osr"></span></div></div><div id="okb"></div>';
+root.innerHTML='<div id="oL"><div id="obar"><button id="omd">ORCA</button><button id="opl">▶ PLAY</button><button id="obm" aria-label="tempo moins">−</button><span id="obv"></span><button id="obp" aria-label="tempo plus">+</button><span id="ofr"></span><button id="ofs" aria-label="plein écran">⛶</button><button id="oin">INS</button><button id="ome" aria-label="menu">⋯</button><button id="ohl" aria-label="aide">?</button></div><div id="ogw"><canvas id="ocv"></canvas></div><div id="ost"><span id="osl"></span><span id="osr"></span></div></div><div id="okb"></div>';
 ($('#seq')||document.body.lastChild).after(root);
 const gw=$('#ogw'),cv=$('#ocv'),cx=cv.getContext('2d');
 
@@ -265,7 +265,7 @@ function draw(){
 function describe(x,y){
  const g=orca.glyphAt(x,y),p=ports[orca.indexAt(x,y)];
  if(p&&p[2]!==0)return'<i>'+T.esc(p[3])+'</i>'+(g!=='.'?' = '+T.esc(g)+' ('+orca.valueOf(g)+')':'');
- if(g!=='.'&&LIB[g.toLowerCase()]){const k=g.toLowerCase(),D=LIB[k];const act=D.special||g===g.toUpperCase();return'<b>'+T.esc(g)+' '+D.name+'</b> '+T.esc(INFO[k]||'')+(act||D.special?'':' · minuscule : seulement sur bang')}
+ if(g!=='.'&&LIB[g.toLowerCase()]){const k=g.toLowerCase(),D=LIB[k];const act=D.special||g===g.toUpperCase();const ch=(g===':'||g==='%')?chanAt(x,y):null;if(ch!=null)return'<b>'+T.esc(g)+' '+D.name+'</b> CH '+ch.toString(16).toUpperCase()+' → '+T.esc(T.instName(cfg().map[ch]))+' · INS pour l\'éditer';return'<b>'+T.esc(g)+' '+D.name+'</b> '+T.esc(INFO[k]||'')+(act||D.special?'':' · minuscule : seulement sur bang')}
  if(g!=='.')return T.esc(g)+' = '+orca.valueOf(g);
  return'vide';
 }
@@ -351,7 +351,10 @@ $('#opl').addEventListener('click',()=>{run?stop():play()});
 const bpmD=d=>{T.setBpm(T.P.bpm+d);reqDraw()};
 $('#obm').addEventListener('click',()=>bpmD(-1));$('#obp').addEventListener('click',()=>bpmD(1));
 $('#omd').addEventListener('click',()=>T.nextMode());$('#ofs').addEventListener('click',()=>T.goFull());
-$('#ohl').addEventListener('click',help);$('#ome').addEventListener('click',menu);
+$('#ohl').addEventListener('click',help);
+/* canal du : ou % sous le curseur (le curseur peut être sur l'opérateur ou une de ses cases) */
+function chanAt(x,y){for(let k=0;k<=5;k++){const g=orca.glyphAt(x-k,y);if(g===':'||g==='%'){const c=orca.glyphAt(x-k+1,y);if(c===''||c==='.')return 0;const v=orca.valueOf(c);return v>=0&&v<16?v:null}}return null}
+$('#oin').addEventListener('click',()=>{const ch=chanAt(cur.x,cur.y);if(ch==null){chanMenu();return}T.editIns(cfg().map[ch])});$('#ome').addEventListener('click',menu);
 let lastTap=0;$('#ost').addEventListener('click',()=>{if(!document.body.classList.contains('imm'))return;const n=performance.now();if(n-lastTap<350){lastTap=0;T.immMenu()}else lastTap=n});
 
 /* ---------- menus ---------- */
@@ -378,10 +381,11 @@ function menu(){
 }
 function chanMenu(){
  const C=cfg();
- T.openMod('<h2>Canaux → instruments</h2><p>Le canal d\'un opérateur <b>:</b> choisit l\'instrument du tracker qui joue la note (piste de mixage = canal modulo 8).</p><div class="oc2">'+
-  C.map.map((id,ch)=>'<span>CH '+ch.toString(16).toUpperCase()+'</span><b>'+T.esc(T.instName(id))+'</b><button data-cm="'+ch+'" data-d="-1">−</button><button data-cm="'+ch+'" data-d="1">+</button>').join('')+
+ T.openMod('<h2>Canaux → instruments</h2><p>Le canal d\'un opérateur <b>:</b> choisit l\'instrument du tracker qui joue la note (piste de mixage = canal modulo 8). ✎ ouvre l\'éditeur de l\'instrument.</p><div class="oc2">'+
+  C.map.map((id,ch)=>'<span>CH '+ch.toString(16).toUpperCase()+'</span><b>'+T.esc(T.instName(id))+'</b><button data-cm="'+ch+'" data-d="-1">−</button><button data-cm="'+ch+'" data-d="1">+</button><button data-ce="'+ch+'">✎</button>').join('')+
   '</div><div class="row"><button id="ocr">Par défaut (CH n → INS n)</button><button id="obk">Retour</button><button data-x>Fermer</button></div>');
  box().querySelectorAll('[data-cm]').forEach(x=>x.onclick=()=>{const ch=+x.dataset.cm;C.map[ch]=(C.map[ch]+ +x.dataset.d+128)%128;T.dirty();const s=box().scrollTop;chanMenu();box().scrollTop=s});
+ box().querySelectorAll('[data-ce]').forEach(x=>x.onclick=()=>{T.closeMod();T.editIns(C.map[+x.dataset.ce])});
  $('#ocr').onclick=()=>{C.map=Array.from({length:16},(_,i)=>i);T.dirty();chanMenu()};$('#obk').onclick=menu;
 }
 function ioMenu(){
@@ -400,12 +404,13 @@ function help(){
 <dt>Couleurs</dt><dd>Vert plein : opérateur. Texte vert : entrées à gauche/haut. Blanc : entrées à droite. Blanc plein : sortie. Gris : case verrouillée.</dd>
 <dt>Tactile</dt><dd>Tap : curseur. Glisser : sélection. Pincer : zoom. SÉL : les flèches étendent la sélection. AVANCE : le curseur avance après chaque frappe (→, ↓ ou pas).</dd>
 <dt>Clavier physique</dt><dd>Taper écrit, espace lance/arrête, Maj+flèches sélectionne, Alt+flèches saute de 8, Ctrl+C/X/V/Z/A.</dd>
+<dt>Instruments</dt><dd>Bouton INS : ouvre l'éditeur de l'instrument joué par le : sous le curseur (sinon la liste des canaux, avec ✎ pour chacun). POL, INS, MOD et TBL comme dans le tracker, et Orca continue de jouer. PLAY lance/arrête Orca, EDIT+PLAY écoute l'instrument, le bouton ◀ ORCA en haut revient à la grille.</dd>
 <dt>MIDI</dt><dd>Menu ⋯ : sortie MIDI (câble USB-C vers la MPC, le Bluebox…), horloge MIDI 24 ppqn, CC (!) et pitch bend (?) en MIDI seulement.</dd>
 </dl><h2>Opérateurs</h2><dl>${ops}${sp}</dl><div class="row"><button data-x>Fermer</button></div>`);
 }
 
 /* =================== branchement au tracker =================== */
 function show(on){root.hidden=!on;if(on){sync();if(LS('tracker.orca.midi')&&!midiAcc)midiConnect(true).then(()=>reqDraw());preview()}else stop();reqDraw()}
-window.ORCA={show,stop:()=>stop(),sched,draw:reqDraw,help,engine:()=>orca,Orca,LIB,TRANS};
+window.ORCA={toggle:()=>{run?stop():play()},playing:()=>!!run,show,stop:()=>stop(),sched,draw:reqDraw,help,engine:()=>orca,Orca,LIB,TRANS};
 try{if(LS('tracker.mode')==='orca')T.setMode('orca')}catch(e){}
 })();
