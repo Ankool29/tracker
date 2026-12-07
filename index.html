@@ -32,7 +32,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:500 14px/1.3 'JetBrains
 .kn{color:#f2f4f8}.kv{color:#6fd3ff}.ki{color:#ffcf5c}.kf{color:#ff7eb6}.kx{color:#c4a3ff}.kc{color:#f2f4f8}.ks{color:#8fe388}.kp{color:#cfd5df}.kp.mh{color:#ffcf5c}
 .e{color:var(--dim)}
 .c.sel{background:var(--sel)}
-.c.pl,.rn.pl{background:var(--pl);color:#fff}
+.c.pl,.rn.pl{background:var(--pl);color:#fff}.c.cq{outline:1px dashed #ffd23f;outline-offset:-1px;animation:cqb .5s steps(2) infinite}@keyframes cqb{50%{outline-color:transparent}}
 .c.cur{background:var(--cur);color:#07080a;border-radius:2px}
 .bar{color:var(--acc)}
 .pn{display:flex;flex-direction:column;justify-content:space-between;gap:4px;height:100%;font-size:11px;white-space:normal;background:linear-gradient(#15181e,#101216);margin:-6px -8px;padding:8px 10px;border-radius:6px}
@@ -184,7 +184,7 @@ function dstList(I){const t=I.type,b=t==='PLT'?['harm','timb','morph']:t==='RNG'
 
 const newProject=()=>({v:1,bpm:120,song:Array.from({length:256},()=>Array(8).fill(null)),chains:Array(255).fill(null),phrases:Array(255).fill(null),inst:Array(128).fill(null),tables:Array(128).fill(null),mix:{t:Array(8).fill(0xE0),m:0xD0,dt:0x0C,df:0x60,rs:0x90,rd:0x80,dv:0xC0,rv:0x99,dj:0x80,djr:0,lim:0x40},v:2,transp:0,groove:0,grooves:mkGrooves(),scales:mkScales(),key:0,scale:0});
 function mkGrooves(){const g=Array.from({length:32},()=>Array(16).fill(null));g[0][0]=6;g[0][1]=6;g[1][0]=7;g[1][1]=5;g[2][0]=8;g[2][1]=4;g[3][0]=3;return g}
-function migrate(p){if(!p)return p;const d={dt:0x0C,df:0x60,rs:0x90,rd:0x80,dv:0xC0,rv:0x99,dj:0x80,djr:0,lim:0x40};p.mix=p.mix||{};if(!(p.v>=2)){p.mix.dt=0x0C;p.v=2}for(const k in d)if(p.mix[k]==null)p.mix[k]=d[k];if(!p.grooves)p.grooves=mkGrooves();if(p.transp==null)p.transp=0;if(p.groove==null)p.groove=0;if(!p.scales)p.scales=mkScales();if(p.key==null)p.key=0;if(p.scale==null)p.scale=0;return p}
+function migrate(p){if(!p)return p;const d={dt:0x0C,df:0x60,rs:0x90,rd:0x80,dv:0xC0,rv:0x99,dj:0x80,djr:0,lim:0x40};p.mix=p.mix||{};if(!(p.v>=2)){p.mix.dt=0x0C;p.v=2}for(const k in d)if(p.mix[k]==null)p.mix[k]=d[k];if(!p.grooves)p.grooves=mkGrooves();if(p.transp==null)p.transp=0;if(p.groove==null)p.groove=0;if(!p.scales)p.scales=mkScales();if(p.key==null)p.key=0;if(p.scale==null)p.scale=0;if(p.lq==null)p.lq=0;return p}
 
 function demo(){
  const p=newProject();
@@ -442,7 +442,23 @@ function startPlay(mode){
 }
 function stopPlay(){if(!play)return;const t=ac.currentTime;play.tracks.forEach(tr=>tr.voice&&tr.voice.release(t,true));play=null;evq.length=0;pos.fill(null)}
 function sched(){if(seqPlay){if(seqPlay.nextT<ac.currentTime-.2)seqPlay.nextT=ac.currentTime+.02;while(seqPlay&&seqPlay.nextT<ac.currentTime+.12){seqTick(seqPlay.nextT);seqPlay.nextT+=60/P.bpm/24;seqPlay.tick++}}if(!play)return;if(play.nextT<ac.currentTime-.2)play.nextT=ac.currentTime+.02;while(play&&play.nextT<ac.currentTime+.12){doTick(play.nextT);if(play){play.nextT+=tickDur();play.tick++}}}
+/* ---------- live mode ---------- */
+const LQ=v=>v?hex(v)+' = '+v+' pas':'FIN DE CHAÎNE';
+function cueNow(tr,i,t){const c=tr.cue;tr.cue=null;
+ if(c.stop||P.song[c.row][i]==null){tr.on=false;if(tr.voice){tr.voice.release(t);tr.voice=null}setTimeout(()=>{pos[i]=null;render()},Math.max(0,(t-ac.currentTime)*1000));return}
+ Object.assign(tr,{row:c.row,crow:0,step:0,tleft:0,gi:0,k:0,hop:null,on:true});
+}
+function liveCues(t){const q=P.lq||0;play.tracks.forEach((tr,i)=>{if(!tr.cue)return;if(q?play.tick%(6*q)===0:(!tr.on&&play.tick%96===0))cueNow(tr,i,t)})}
+function liveStart(){if(isPlaying()&&play.mode==='song')return true;startPlay('song');if(!play)return false;play.tracks.forEach(tr=>tr.on=false);pos.fill(null);return true}
+function liveCue(i,row){if(!liveStart())return;play.live=V.live;const tr=play.tracks[i];tr.cue=row==null||P.song[row][i]==null?{stop:true}:{row}}
+function cueRow(r){if(!isPlaying()||play.mode!=='song'){if(V.live){liveStart();play.live=true}else{V.song.r=r;startPlay('song');return}}
+ play.tracks.forEach((tr,i)=>{tr.cue=P.song[r][i]!=null?{row:r}:{stop:true}});toast('LIGNE '+hex(r)+' EN ATTENTE')}
+function liveStop(i){if(!isPlaying()||play.mode!=='song')return;const tr=play.tracks[i];
+ if(tr.cue){tr.cue=null;toast('ATTENTE ANNULÉE');return}
+ if(tr.on){tr.cue={stop:true};toast('ARRÊT PISTE '+(i+1)+' EN ATTENTE');return}
+ stopPlay();toast('TOUT ARRÊTÉ')}
 function doTick(t){
+ if(play.mode==='song')liveCues(t);
  if(play.mode==='prev'){const tr=play.tracks[play.pt];if(play.tick===0)trigger(tr,play.pt,tr.last,t);else{tr.k++;tickTrack(tr,play.pt,t)}if(play.tick===play.relTick&&tr.voice)tr.voice.release(t);if(play.tick>play.relTick+4)play=null;return}
  play.tracks.forEach((tr,i)=>{
   if(!tr.on)return;tr.k++;tickTrack(tr,i,t);
@@ -486,6 +502,8 @@ function advance(tr,i,t){
  const cid=play.mode==='chain'?tr.ch:P.song[tr.row][i],c=cid!=null?P.chains[cid]:null;
  tr.crow++;if(c&&tr.crow<16&&c[tr.crow].p!=null)return;tr.crow=0;
  if(play.mode==='chain')return;
+ if(tr.cue&&!(P.lq||0)){const q=tr.cue;tr.cue=null;if(q.stop||P.song[q.row][i]==null){tr.on=false;if(tr.voice)tr.voice.release(t);setTimeout(()=>{pos[i]=null;render()},Math.max(0,(t-ac.currentTime)*1000))}else tr.row=q.row;return}
+ if(play.live)return;
  let r=tr.row+1;if(r>255||P.song[r][i]==null){r=tr.row;while(r>0&&P.song[r-1][i]!=null)r--}tr.row=r;
 }
 const pitchOf=tr=>{
@@ -801,6 +819,7 @@ function projRows(){return[
  {l:'TEMPO',show:()=>P.bpm+' BPM (EDIT = tap)',big:10,step:d=>{P.bpm=clamp(P.bpm+d,40,300);applyMix()},act:tapTempo,reset:()=>{P.bpm=120;applyMix()}},
  {l:'TRANSPOSE',show:()=>{const v=P.transp||0;return(v>0?'+':'')+v},big:12,step:d=>{P.transp=clamp((P.transp||0)+d,-48,48)},reset:()=>{P.transp=0}},
  {l:'SCALE',show:()=>scaleName(P.scale||0)+' '+NN[P.key||0].replace('-',''),act:()=>{V.scale.id=P.scale||0;enter('scale');render()},step:d=>{P.scale=clamp((P.scale||0)+d,0,15)},reset:()=>{P.scale=0}},
+ {l:'LIVE QUANTIZE',show:()=>LQ(P.lq||0),step:d=>{P.lq=clamp((P.lq||0)+d,0,64)},reset:()=>{P.lq=0}},
  {l:'GROOVE',show:()=>hex(P.groove||0),step:d=>{P.groove=clamp((P.groove||0)+d,0,31)},reset:()=>{P.groove=0}},
  {l:'INSTRUMENTS',show:()=>P.inst.filter(x=>x).length+'/128 · POOL ▸',act:()=>{enter('pool');render()}},
  {l:'SAMPLES',show:()=>SAMPLES.length+' ('+NB+' intégrés)'},
@@ -828,6 +847,7 @@ function enter(to){
 }
 function nav(dir){
  const v=V.view;
+ if(v==='song'&&dir==='left'){V.live=!V.live;if(isPlaying()&&play.mode==='song')play.live=V.live;toast(V.live?'MODE LIVE':'FIN DU MODE LIVE');return}
  if(v==='inst'&&dir==='up'){enter('imod');return}
  if(v==='groove'&&dir==='up'){enter('scale');return}
  if(v==='scale'){if(dir==='down')enter('groove');else if(dir==='up')enter('proj');return}
@@ -883,6 +903,9 @@ function press(b){
  else if(b==='shift'){if(H.opt){optUsed=true;MS.mute[V.track]=!MS.mute[V.track];applyMix();toast((MS.mute[V.track]?'MUTE ':'UNMUTE ')+'PISTE '+(V.track+1))}}
  else if(b==='play'){if(H.opt){optUsed=true;if(H.shift){MS.mute.fill(false);MS.solo.fill(false);toast('MUTES/SOLOS EFFACÉS')}else{MS.solo[V.track]=!MS.solo[V.track];toast((MS.solo[V.track]?'SOLO ':'FIN SOLO ')+'PISTE '+(V.track+1))}applyMix()}
   else if(H.edit){editUsed=true;if(V.view==='phrase'){audition(GRID.phrase.get(V.phrase.r,0),phraseIns(V.phrase.r))}else audition(48,V.inst.id)}
+  else if(V.view==='song'&&H.shift&&V.live){editUsed=true;liveStop(V.song.c)}
+  else if(V.view==='song'&&H.left){cueRow(V.song.r)}
+  else if(V.view==='song'&&V.live){const r=V.song.r,c=V.song.c;liveCue(c,r);toast(P.song[r][c]==null?'ARRÊT PISTE '+(c+1)+' EN ATTENTE':'CHAÎNE '+hex(P.song[r][c])+' EN ATTENTE')}
   else if(H.shift){if(isPlaying())stopPlay();else startPlay('song')}else togglePlay()}
  setKey(b,true);render();
 }
@@ -966,6 +989,7 @@ function helpModal(){openMod(`<h2>Commandes (d'après le M8)</h2><dl>
 <dt>EDIT + ◀▶ / ▲▼</dt><dd>Petit / grand pas. Sur une colonne d'effet, EDIT + ▲▼ ouvre l'aide des effets : flèches pour choisir, relâcher EDIT pour insérer.</dd>
 <dt>EDIT + OPTION</dt><dd>Efface (coupe). Sur une note vide : NOTE OFF. Dans INS, MIX, EFX, PRJ : valeur par défaut.</dd>
 <dt>SHIFT + OPTION</dt><dd>Mode sélection. Puis OPTION copie, EDIT + OPTION coupe, SHIFT + EDIT colle. SHIFT + OPTION puis EDIT sur une chaîne, phrase ou instrument : clone (double appui sur une chaîne : clone profond avec ses phrases).</dd>
+<dt>Mode LIVE</dt><dd>Dans SONG, SHIFT + ◀ entre ou sort du mode live. PLAY sur une case met la chaîne en attente pour sa piste ; elle démarre à la fin de la chaîne en cours (ou sur la grille de LIVE QUANTIZE dans PRJ : 01-40 pas ; une piste arrêtée démarre sur la mesure suivante). En live, chaque piste boucle sa chaîne. SHIFT + PLAY : arrête la piste (ou annule l'attente) ; sur une piste déjà arrêtée, arrête tout. ◀ + PLAY : met toute la ligne en attente (aussi hors live). Les cases en attente clignotent, les pistes qui jouent sont en vert.</dd>
 <dt>SCALE (gammes)</dt><dd>SHIFT + ▲ depuis GRV, onglet SCL, ou PRJ ▸ SCALE. 16 gammes par projet ; la gamme 00 est celle par défaut (PRJ ▸ SCALE). TONALITÉ = note de base. Pour chaque degré : EN (ON / --) et un décalage de −24.00 à +24.00 demi-tons (micro-tonal). PRÉRÉGLAGE : choisir avec EDIT + ◀▶, appliquer avec EDIT. Les notes jouées (transposition de projet et de chaîne, ARP, PIT, tables) sont ramenées sur la gamme, et la saisie des notes saute les degrés absents. Effets SCA XY (piste) et SCG XY (global) : X tonalité, Y gamme. TRANSP. = OFF dans INS ignore gamme et transpositions (batterie).</dd>
 <dt>POOL (instruments)</dt><dd>SHIFT + ▲ depuis MOD, onglet POL, ou PRJ ▸ INSTRUMENTS, ou EDIT + ▼ sur l'instrument 00 d'une phrase. Les 128 instruments avec VOL, PAN, DLY, RVB. Colonne nom : EDIT sur un slot vide crée un instrument, EDIT + ▲▼ le déplace (phrases, tables, effets INS/TBL, TRIG ENV et séquenceur suivent), EDIT + OPTION l'efface, SHIFT + OPTION le copie, SHIFT + EDIT le colle. PLAY à l'arrêt : écoute. OPTION + ▲▼ : ±8, OPTION + ◀▶ : premier / dernier. SHIFT + ◀ : phrase avec cet instrument par défaut, SHIFT + ▶ : INS.</dd>
 <dt>MOD (modulations)</dt><dd>SHIFT + ▲ depuis INS. 4 slots par instrument : AHD, ADSR (relâché par une note OFF ou l'effet OFF), DRUM, LFO, TRIG ENV (déclenché par un autre instrument 00-7F ou une piste 80-87), TRACKING (note ou vélocité ; VÉL TAKEOVER : la vélocité ne règle plus le volume). Temps en tics (24 par noire). AMT est signé. Sur VOLUME, un montant positif agit comme un VCA, un négatif comme un ducking. MOD AMT / RATE / BOTH agissent sur le slot suivant (4 → 1). SHIFT + OPTION copie le slot, SHIFT + EDIT le colle, EDIT + OPTION remet à la valeur par défaut.</dd>
@@ -1347,7 +1371,7 @@ function renderStatus(){if(V.mode==='seq'){renderSeq();return}
  $('#msg').innerHTML=msg?'<b>'+esc(msg)+'</b>':sel?'<b>SÉLECTION</b> OPT copie · EDIT coupe':esc(hint());
  $('#mods').textContent=['shift','opt','edit'].filter(k=>H[k]).map(k=>k.toUpperCase()).join('+');
 }
-function hint(){if(V.fxp)return 'Flèches pour choisir, relâche EDIT pour insérer';const h={groove:'EDIT+▲▼ règle la paire (swing), EDIT+◀▶ fin',fxs:'EDIT+OPTION : valeur par défaut',song:'SHIFT+▶ ouvre la chaîne',chain:'SHIFT+▶ ouvre la phrase',phrase:'SHIFT+▶ instrument',scale:'EDIT sur PRÉRÉGLAGE : charger · ◀▶ EN/DÉCAL.',pool:V=>V.pool.c?'EDIT+flèches règle, EDIT+OPT défaut':'EDIT+▲▼ déplace, EDIT vide = nouveau, PLAY écoute',inst:'SHIFT+▲ : modulations',imod:'SHIFT+OPTION copie le slot, SHIFT+EDIT colle',table:'Vitesse : TABLE TICS (INS) ou effet TIC',mix:'EDIT+◀▶ pour régler',proj:'EDIT pour lancer une action'}[V.view];return typeof h==='function'?h(V):h}
+function hint(){if(V.fxp)return 'Flèches pour choisir, relâche EDIT pour insérer';const h={groove:'EDIT+▲▼ règle la paire (swing), EDIT+◀▶ fin',fxs:'EDIT+OPTION : valeur par défaut',song:V=>V.live?'LIVE : PLAY lance · SHIFT+PLAY stoppe · ◀+PLAY la ligne':'SHIFT+▶ chaîne · SHIFT+◀ mode live',chain:'SHIFT+▶ ouvre la phrase',phrase:'SHIFT+▶ instrument',scale:'EDIT sur PRÉRÉGLAGE : charger · ◀▶ EN/DÉCAL.',pool:V=>V.pool.c?'EDIT+flèches règle, EDIT+OPT défaut':'EDIT+▲▼ déplace, EDIT vide = nouveau, PLAY écoute',inst:'SHIFT+▲ : modulations',imod:'SHIFT+OPTION copie le slot, SHIFT+EDIT colle',table:'Vitesse : TABLE TICS (INS) ou effet TIC',mix:'EDIT+◀▶ pour régler',proj:'EDIT pour lancer une action'}[V.view];return typeof h==='function'?h(V):h}
 function fxPicker(){const c=FX[FXO[V.fxp.i]];return'<div class="fxp"><div class="fd"><b>'+c+'</b> '+esc(FXD[c]||'')+'</div><div class="fg">'+FXO.map((x,j)=>'<span data-fxi="'+j+'" class="'+(j===V.fxp.i?'on':'')+'">'+FX[x]+'</span>').join('')+'</div></div>'}
 const KC={iname:'ki',gv:'kv',chain:'kc',phrase:'kc',ins:'ki',note:'kn',vol:'kv',fx:'kf',val:'kx',sx:'ks'};
 function fmtK(k,v){return k==='iname'?PAD(instDesc(v==null?null:P.inst[v]),12):k==='note'?noteStr(v):k==='fx'?FX[v||0]:hex(v)}
@@ -1359,7 +1383,7 @@ function gridLines(view,head,rowLbl,playRow){
  L.push(head[0]);L.push('<span class="h">'+head[1]+'</span>');
  for(let r=top;r<top+16;r++){
   const pr=playRow(r);let s='<span class="rn'+(r%4===0?' rb':'')+(pr===true?' pl':'')+'" data-r="'+r+'" data-c="-1">'+rowLbl(r)+'</span>';
-  for(let c=0;c<g.cols;c++){const k=g.kind(c);s+=' '+cell(view,r,c,k,g.get(r,c),Array.isArray(pr)&&pr[c]?' pl':'')}
+  for(let c=0;c<g.cols;c++){const k=g.kind(c);s+=' '+cell(view,r,c,k,g.get(r,c),(Array.isArray(pr)&&pr[c]?' pl':'')+(view==='song'&&isPlaying()&&play.mode==='song'&&play.tracks[c].cue&&play.tracks[c].cue.row===r?' cq':''))}
   L.push(s);
  }
  return L;
@@ -1369,7 +1393,7 @@ function render(){
  let L=[];const v=V.view,pl=isPlaying()?play.mode:null;
  if(v==='song'){
   const id=P.song[V.song.r][V.song.c];
-  L=gridLines('song',['<span class="t">SONG</span>   piste '+(V.track+1)+'  chaîne '+hex(id),'   '+[0,1,2,3,4,5,6,7].map(i=>MS.mute[i]?'<b style="color:#ff6b5f">M</b>':MS.solo[i]?'<b style="color:#ffd23f">S</b>':String(i+1)).join('  ')],r=>hex(r),r=>pl==='song'?pos.map(p=>p&&p.row===r):false);
+  const lv=isPlaying()&&play.mode==='song'?play.tracks:null;L=gridLines('song',['<span class="t">SONG</span>'+(V.live?' <b style="color:#ff6b5f">LIVE</b>':'')+'   piste '+(V.track+1)+'  chaîne '+hex(id),'   '+[0,1,2,3,4,5,6,7].map(i=>MS.mute[i]?'<b style="color:#ff6b5f">M</b>':MS.solo[i]?'<b style="color:#ffd23f">S</b>':lv&&lv[i].cue&&lv[i].cue.stop?'<b style="color:#ffd23f">■</b>':lv&&lv[i].on?'<b style="color:#46f27f">'+(i+1)+'</b>':String(i+1)).join('  ')],r=>hex(r),r=>pl==='song'?pos.map(p=>p&&p.row===r):false);
  }else if(v==='chain'){
   const id=V.chain.id;
   L=gridLines('chain',['<span class="t">CHAIN '+hex(id)+'</span>  piste '+(V.track+1),'  PH TR'],r=>r.toString(16).toUpperCase(),r=>pl&&pos.some(p=>p&&p.cid===id&&p.crow===r));
@@ -1422,7 +1446,7 @@ function frame(){
 }
 fit();render();requestAnimationFrame(frame);
 try{if(localStorage.getItem('tracker.mode')==='seq')setMode('seq')}catch(e){}
-window.__dbg=()=>({trigger,tickTrack,mkTr,ac,ana,miReady,miErr,audition,initAudio,enter,render,V,P});
+window.__dbg=()=>({get play(){return play},trigger,tickTrack,mkTr,ac,ana,miReady,miErr,audition,initAudio,enter,render,V,P});
 try{if(!localStorage.getItem('tracker.vu')){localStorage.setItem('tracker.vu','1');setTimeout(helpModal,300)}}catch(e){}
 }
 </script>
