@@ -583,12 +583,13 @@ function audition(n,ins){
 }
 
 /* ---------- état UI ---------- */
-const V={fxp:null,groove:{id:0,r:0,c:0},fxs:{r:0},mode:'trk',view:'song',song:{r:0,c:0},chain:{id:0,r:0,c:0},phrase:{id:0,r:0,c:0},inst:{id:0,r:0},imod:{r:0},table:{id:0,r:0,c:0},mix:{r:0},proj:{r:0},track:0};
+const V={fxp:null,groove:{id:0,r:0,c:0},fxs:{r:0},mode:'trk',view:'song',song:{r:0,c:0},chain:{id:0,r:0,c:0},phrase:{id:0,r:0,c:0},inst:{id:0,r:0},imod:{r:0},pool:{r:0,c:0},table:{id:0,r:0,c:0},mix:{r:0},proj:{r:0},track:0};
 const last={chain:0,phrase:0,ins:0,note:48,vol:0xFF,fx:1,val:0,sx:0,gv:6};
 let sel=null,clip=null,lastTap={t:0},msgT=0;
 const NUL={chain:1,phrase:1,ins:1,note:1,vol:1,fx:1,gv:1};
 const GRID={
  groove:{rows:16,cols:1,kind:()=>'gv',get:r=>{const G=P.grooves[V.groove.id];return G?G[r]:null},set:(r,c,v)=>{const G=P.grooves[V.groove.id]||(P.grooves[V.groove.id]=Array(16).fill(null));G[r]=v}},
+ pool:{rows:128,cols:5,kind:c=>c?'vol':'iname',get:(r,c)=>{const I=P.inst[r];if(!c)return I?r:null;return I?I[POOLK[c]]:null},set:(r,c,v)=>{const I=P.inst[r];if(!c||!I)return;I[POOLK[c]]=v==null?mkInst(I.type)[POOLK[c]]:v}},
  song:{rows:256,cols:8,kind:()=>'chain',get:(r,c)=>P.song[r][c],set:(r,c,v)=>{P.song[r][c]=v}},
  chain:{rows:16,cols:2,kind:c=>c?'sx':'phrase',
   get:(r,c)=>{const ch=P.chains[V.chain.id];return ch?(c?ch[r].t:ch[r].p):(c?0:null)},
@@ -610,6 +611,24 @@ function stepKind(k,v,d,big){
 function used(k,id){if(k==='ins')return P.inst[id]!=null||P.phrases.some(p=>p&&p.some(x=>x.i===id));if(k==='chain')return P.chains[id]!=null||P.song.some(r=>r.includes(id));return P.phrases[id]!=null||P.chains.some(c=>c&&c.some(x=>x.p===id))}
 function firstFree(k){const n=k==='ins'?128:255;for(let id=0;id<n;id++)if(!used(k,id))return id;return null}
 const isGrid=()=>!!GRID[V.view];
+/* ---------- instrument pool ---------- */
+const POOLK=[null,'vol','pan','dly','rvb'];let instClip=null;
+function instDesc(I){if(!I)return'-- vide --';const t=I.type;let d=t==='SMP'?(SAMPLES[I.smp]?SAMPLES[I.smp].name:'SAMPLER'):t==='PLT'?'PLT '+(PENG[I.eng]||''):t==='RNG'?'RNG '+(RMOD[I.rmod]||''):t==='SVX'?'SVX '+((SVX[I.svs]||{}).name||''):TYPEL[t];return d.toUpperCase().slice(0,12)}
+function swapInst(a,b){
+ if(a===b||a<0||b<0||a>127||b>127)return false;
+ const sw=x=>x===a?b:x===b?a:x,iFx=FX.indexOf('INS'),tFx=FX.indexOf('TBL');
+ [P.inst[a],P.inst[b]]=[P.inst[b],P.inst[a]];[P.tables[a],P.tables[b]]=[P.tables[b],P.tables[a]];
+ const fxs=f=>{for(let j=0;j<6;j+=2)if(f[j]===iFx||f[j]===tFx)f[j+1]=sw(f[j+1]&127)};
+ P.phrases.forEach(ph=>ph&&ph.forEach(x=>{if(x.i!=null)x.i=sw(x.i);fxs(x.f)}));
+ P.tables.forEach(T=>T&&T.forEach(x=>fxs(x.f)));
+ P.inst.forEach(I=>I&&I.mods&&I.mods.forEach(m=>{if(m.type===5&&m.src<0x80)m.src=sw(m.src)}));
+ if(P.seq&&P.seq.seqs)P.seq.seqs.forEach(q=>{if(q.ins!=null)q.ins=sw(q.ins);(q.lanes||[]).forEach(L=>{if(L.ins!=null)L.ins=sw(L.ins)})});
+ last.ins=sw(last.ins);return true;
+}
+function poolEditArrow(dir){
+ const r=V.pool.r;if(dir!=='up'&&dir!=='down')return;const t=r+(dir==='up'?-1:1);
+ if(swapInst(r,t)){V.pool.r=t;toast('INS '+hex(r)+' → '+hex(t));dirty()}
+}
 function remember(k,v){if(v!=null&&k in last)last[k]=v;if(k==='ins'&&v!=null)V.inst.id=v}
 function phraseIns(r){const p=P.phrases[V.phrase.id];if(!p)return last.ins;for(let i=r;i>=0;i--)if(p[i].i!=null)return p[i].i;return last.ins}
 function afterEdit(k,v){dirty();if(V.view==='phrase'&&(k==='note'||k==='ins')){const n=GRID.phrase.get(V.phrase.r,0);audition(n,phraseIns(V.phrase.r))}}
@@ -621,11 +640,13 @@ function changeCell(d,big){
 }
 function rowsOf(view){return view==='inst'?instRows():view==='imod'?imodRows():view==='mix'?mixRows():view==='fxs'?fxsRows():projRows()}
 function changeValue(d,big){
+ if(V.view==='pool'&&V.pool.c===0)return;
  if(isGrid())return changeCell(d,big);
  const rows=rowsOf(V.view),row=rows[V[V.view].r];if(!row||!row.step)return;
  row.step(d*(big?(row.big||16):1));dirty();
 }
 function editTap(){
+ if(V.view==='pool'&&V.pool.c===0){const r=V.pool.r;if(!P.inst[r]){P.inst[r]=mkInst();toast('NOUVEL INSTRUMENT '+hex(r));dirty();V.inst.id=r;enter('inst')}else audition(48,r);return}
  if(!isGrid()){const row=rowsOf(V.view)[V[V.view].r];if(row&&row.act)row.act();else if(V.view==='inst')audition(48,V.inst.id);return}
  const g=GRID[V.view],cv=V[V.view],k=g.kind(cv.c),cur=g.get(cv.r,cv.c),now=performance.now();
  const dbl=now-lastTap.t<450&&lastTap.v===V.view&&lastTap.r===cv.r&&lastTap.c===cv.c,prevSrc=lastTap.src;lastTap={t:now,v:V.view,r:cv.r,c:cv.c};
@@ -638,6 +659,7 @@ function editTap(){
  else if(k==='note')audition(cur,phraseIns(cv.r));
 }
 function clearCmd(){
+ if(V.view==='pool'){const r=V.pool.r,c=V.pool.c;if(!P.inst[r])return;if(c===0){P.inst[r]=null;toast('INS '+hex(r)+' EFFACÉ')}else{GRID.pool.set(r,c,null);toast('DÉFAUT')}dirty();return}
  if(!isGrid()){const row=rowsOf(V.view)[V[V.view].r];if(row&&row.reset){row.reset();toast('DÉFAUT');dirty()}return}
  const g=GRID[V.view];
  if(sel){copySel(true);return}
@@ -659,9 +681,9 @@ function cloneSel(){
 function rect(){const cv=V[V.view];return{r0:Math.min(sel.r,cv.r),r1:Math.max(sel.r,cv.r),c0:Math.min(sel.c,cv.c),c1:Math.max(sel.c,cv.c)}}
 function eachSel(fn){const R=rect();for(let r=R.r0;r<=R.r1;r++)for(let c=R.c0;c<=R.c1;c++)fn(r,c)}
 const inSel=(r,c)=>{if(!sel)return false;const R=rect();return r>=R.r0&&r<=R.r1&&c>=R.c0&&c<=R.c1};
-function toggleSel(){if(V.view==='imod'){const k=modSlotAt();if(k==null){toast('PLACE-TOI SUR UN SLOT');return}modClip=deep((P.inst[V.inst.id]||DEF).mods[k]);toast('MOD '+(k+1)+' COPIÉ');return}if(!isGrid())return;if(sel){sel=null;return}const cv=V[V.view];sel={r:cv.r,c:cv.c};toast('SÉLECTION')}
+function toggleSel(){if(V.view==='pool'){const r=V.pool.r,c=V.pool.c;if(c===0){if(!P.inst[r]){toast('SLOT VIDE');return}instClip=deep(P.inst[r]);toast('INS '+hex(r)+' COPIÉ')}else{const v=GRID.pool.get(r,c);if(v==null){toast('SLOT VIDE');return}clip={view:'pool',data:[[v]],c};toast('VALEUR COPIÉE')}return}if(V.view==='imod'){const k=modSlotAt();if(k==null){toast('PLACE-TOI SUR UN SLOT');return}modClip=deep((P.inst[V.inst.id]||DEF).mods[k]);toast('MOD '+(k+1)+' COPIÉ');return}if(!isGrid())return;if(sel){sel=null;return}const cv=V[V.view];sel={r:cv.r,c:cv.c};toast('SÉLECTION')}
 function copySel(cut){const g=GRID[V.view],R=rect(),data=[];for(let r=R.r0;r<=R.r1;r++){const row=[];for(let c=R.c0;c<=R.c1;c++)row.push(g.get(r,c));data.push(row)}clip={view:V.view,data};if(cut){eachSel((r,c)=>g.set(r,c,null));dirty()}sel=null;toast(cut?'COUPÉ':'COPIÉ')}
-function paste(){if(V.view==='imod'){const k=modSlotAt();if(k==null||!modClip){toast('RIEN À COLLER');return}const J=P.inst[V.inst.id]||(P.inst[V.inst.id]=mkInst());J.mods[k]=deep(modClip);toast('COLLÉ DANS MOD '+(k+1));dirty();return}if(!isGrid()||!clip||clip.view!==V.view){toast('RIEN À COLLER');return}const g=GRID[V.view],cv=V[V.view];clip.data.forEach((row,dr)=>row.forEach((v,dc)=>{const r=cv.r+dr,c=cv.c+dc;if(r<g.rows&&c<g.cols)g.set(r,c,v)}));toast('COLLÉ');dirty()}
+function paste(){if(V.view==='pool'){const r=V.pool.r,c=V.pool.c;if(c===0){if(!instClip){toast('RIEN À COLLER');return}P.inst[r]=deep(instClip);toast('COLLÉ EN '+hex(r))}else{if(!clip||clip.view!=='pool'||!P.inst[r]){toast('RIEN À COLLER');return}GRID.pool.set(r,c,clip.data[0][0]);toast('COLLÉ')}dirty();return}if(V.view==='imod'){const k=modSlotAt();if(k==null||!modClip){toast('RIEN À COLLER');return}const J=P.inst[V.inst.id]||(P.inst[V.inst.id]=mkInst());J.mods[k]=deep(modClip);toast('COLLÉ DANS MOD '+(k+1));dirty();return}if(!isGrid()||!clip||clip.view!==V.view){toast('RIEN À COLLER');return}const g=GRID[V.view],cv=V[V.view];clip.data.forEach((row,dr)=>row.forEach((v,dc)=>{const r=cv.r+dr,c=cv.c+dc;if(r<g.rows&&c<g.cols)g.set(r,c,v)}));toast('COLLÉ');dirty()}
 
 /* ---------- vues liste ---------- */
 const P_=(k,l,max,fmt,big)=>({k,l,max,fmt,big});
@@ -733,6 +755,7 @@ function projRows(){return[
  {l:'TEMPO',show:()=>P.bpm+' BPM (EDIT = tap)',big:10,step:d=>{P.bpm=clamp(P.bpm+d,40,300);applyMix()},act:tapTempo,reset:()=>{P.bpm=120;applyMix()}},
  {l:'TRANSPOSE',show:()=>{const v=P.transp||0;return(v>0?'+':'')+v},big:12,step:d=>{P.transp=clamp((P.transp||0)+d,-48,48)},reset:()=>{P.transp=0}},
  {l:'GROOVE',show:()=>hex(P.groove||0),step:d=>{P.groove=clamp((P.groove||0)+d,0,31)},reset:()=>{P.groove=0}},
+ {l:'INSTRUMENTS',show:()=>P.inst.filter(x=>x).length+'/128 · POOL ▸',act:()=>{enter('pool');render()}},
  {l:'SAMPLES',show:()=>SAMPLES.length+' ('+NB+' intégrés)'},
  {l:'CHARGER WAV',show:()=>'EDIT ▸',act:pickSample},
  {l:'SAUVEGARDER',show:()=>'EDIT ▸',act:()=>toast(save()?'SAUVEGARDÉ':'ÉCHEC SAUVEGARDE')},
@@ -745,11 +768,13 @@ function projRows(){return[
 
 /* ---------- navigation ---------- */
 const ROW=['song','chain','phrase','inst','table'];
-const TABS=[['proj','PRJ'],['song','SNG'],['chain','CHN'],['phrase','PHR'],['groove','GRV'],['inst','INS'],['imod','MOD'],['table','TBL'],['mix','MIX'],['fxs','EFX']];
+const TABS=[['proj','PRJ'],['song','SNG'],['chain','CHN'],['phrase','PHR'],['groove','GRV'],['pool','POL'],['inst','INS'],['imod','MOD'],['table','TBL'],['mix','MIX'],['fxs','EFX']];
 function enter(to){
  if(to==='chain'&&V.view==='song'){const c=P.song[V.song.r][V.song.c];if(c!=null)V.chain.id=c;V.track=V.song.c}
  if(to==='phrase'&&V.view==='chain'){const p=GRID.chain.get(V.chain.r,0);if(p!=null)V.phrase.id=p}
  if(to==='inst'&&V.view==='phrase')V.inst.id=phraseIns(V.phrase.r);
+ if(to==='pool'){if(V.view==='phrase')V.inst.id=phraseIns(V.phrase.r);V.pool.r=V.inst.id}
+ if(V.view==='pool'&&to!=='pool')V.inst.id=V.pool.r;
  if(to==='imod'&&V.view==='phrase')V.inst.id=phraseIns(V.phrase.r);
  if(to==='table'&&(V.view==='inst'||V.view==='imod'))V.table.id=V.inst.id;
  sel=null;V.view=to;
@@ -757,7 +782,8 @@ function enter(to){
 function nav(dir){
  const v=V.view;
  if(v==='inst'&&dir==='up'){enter('imod');return}
- if(v==='imod'){enter(dir==='down'?'inst':dir==='up'?'proj':dir==='left'?'phrase':'table');return}
+ if(v==='imod'){enter(dir==='down'?'inst':dir==='up'?'pool':dir==='left'?'phrase':'table');return}
+ if(v==='pool'){if(dir==='left'){last.ins=V.pool.r;enter('phrase');toast('INS PAR DÉFAUT '+hex(V.pool.r))}else enter(dir==='right'?'inst':dir==='down'?'imod':'proj');return}
  if(dir==='up'){if(v==='phrase')enter('groove');else if(ROW.includes(v))enter('proj');else if(v==='mix')enter('song');else if(v==='fxs')enter('mix');return}
  if(dir==='down'){if(v==='proj')enter('song');else if(v==='groove')enter('phrase');else if(ROW.includes(v))enter('mix');else if(v==='mix')enter('fxs');return}
  if(!ROW.includes(v))return;const i=ROW.indexOf(v)+(dir==='right'?1:-1);if(i>=0&&i<ROW.length)enter(ROW[i]);
@@ -766,11 +792,12 @@ const panelMode=()=>V.view==='inst'&&isMI(P.inst[V.inst.id]||DEF)&&!V.instList;
 function move(dir){
  if(panelMode()&&(dir==='left'||dir==='right'))dir=dir==='left'?'up':'down';
  const cv=V[V.view];
- if(isGrid()){const g=GRID[V.view];if(dir==='up')cv.r=(cv.r-1+g.rows)%g.rows;if(dir==='down')cv.r=(cv.r+1)%g.rows;if(dir==='left')cv.c=Math.max(0,cv.c-1);if(dir==='right')cv.c=Math.min(g.cols-1,cv.c+1);if(V.view==='song')V.track=cv.c;return}
+ if(isGrid()){const g=GRID[V.view];if(V.view==='pool'&&(dir==='up'||dir==='down')){cv.r=clamp(cv.r+(dir==='up'?-1:1),0,127);return}if(dir==='up')cv.r=(cv.r-1+g.rows)%g.rows;if(dir==='down')cv.r=(cv.r+1)%g.rows;if(dir==='left')cv.c=Math.max(0,cv.c-1);if(dir==='right')cv.c=Math.min(g.cols-1,cv.c+1);if(V.view==='song')V.track=cv.c;return}
  const n=rowsOf(V.view).length;if(dir==='up')cv.r=(cv.r-1+n)%n;if(dir==='down')cv.r=(cv.r+1)%n;
 }
 function songChainAt(tk,from,d){for(let r=from+d;r>=0&&r<256;r+=d)if(P.song[r][tk]!=null)return r;return -1}
 function optArrow(dir){
+ if(V.view==='pool'){if(dir==='up'||dir==='down')V.pool.r=clamp(V.pool.r+(dir==='up'?-8:8),0,127);else{let e=127;while(e>0&&!P.inst[e])e--;V.pool.r=dir==='left'?0:e}return}
  const d=dir==='right'?1:dir==='left'?-1:dir==='up'?-16:16;
  if(V.view==='song'){if(dir==='up'||dir==='down')V.song.r=clamp(V.song.r+d,0,255);return}
  if(V.view==='chain'||V.view==='phrase'){
@@ -782,8 +809,8 @@ function optArrow(dir){
  const st=dir==='right'?1:dir==='left'?-1:dir==='up'?16:-16;
  V[vk].id=clamp(V[vk].id+st,0,lim);
 }
-function editArrow(dir){changeValue(dir==='right'||dir==='up'?1:-1,dir==='up'||dir==='down')}
-function togglePlay(){if(isPlaying()){stopPlay();return}const m=V.view==='chain'?'chain':['phrase','inst','imod','table','groove'].includes(V.view)?'phrase':'song';startPlay(m)}
+function editArrow(dir){if(V.view==='pool'&&V.pool.c===0){poolEditArrow(dir);return}changeValue(dir==='right'||dir==='up'?1:-1,dir==='up'||dir==='down')}
+function togglePlay(){if(isPlaying()){stopPlay();return}if(V.view==='pool'){audition(48,V.pool.r);return}const m=V.view==='chain'?'chain':['phrase','inst','imod','table','groove'].includes(V.view)?'phrase':'song';startPlay(m)}
 
 /* ---------- entrées ---------- */
 const H={};let editUsed=false,optUsed=false;const rep={};
@@ -792,6 +819,7 @@ function arrow(dir){
  if(V.fxp){const n=FXO.length,st=dir==='left'?-1:dir==='right'?1:dir==='up'?-4:4;V.fxp.i=clamp(V.fxp.i+st,0,n-1);return}
  if(H.shift){nav(dir);return}
  if(H.edit&&isGrid()&&GRID[V.view].kind(V[V.view].c)==='fx'&&(dir==='up'||dir==='down')){editUsed=true;const v=GRID[V.view].get(V[V.view].r,V[V.view].c)||last.fx;V.fxp={i:Math.max(0,FXO.indexOf(v))};return}
+ if(H.edit&&dir==='down'&&V.view==='phrase'&&V.phrase.c===2&&GRID.phrase.get(V.phrase.r,2)===0){editUsed=true;enter('pool');V.pool.r=0;return}
  if(H.edit){editUsed=true;editArrow(dir);return}
  if(H.opt){optUsed=true;optArrow(dir);return}
  move(dir);
@@ -832,7 +860,7 @@ scr.addEventListener('pointerdown',e=>{
  const el=e.target.closest('[data-r]');if(!el)return;
  tp={r:+el.dataset.r,c:+el.dataset.c,x:e.clientX,y:e.clientY,moved:false,done:false,ox:e.clientX,oy:e.clientY,row:el.classList.contains('rn')};
  try{scr.setPointerCapture(e.pointerId)}catch(_){}
- const me=tp;tp.lp=setTimeout(()=>{if(tp===me&&!me.moved&&!me.row&&isGrid()){setCursor(me.r,me.c);clearCmd();vib(30);toast('EFFACÉ');me.done=true;render()}},560);
+ const me=tp;tp.lp=setTimeout(()=>{if(tp===me&&!me.moved&&!me.row&&isGrid()&&!(V.view==='pool'&&me.c===0)){setCursor(me.r,me.c);clearCmd();vib(30);toast('EFFACÉ');me.done=true;render()}},560);
 });
 scr.addEventListener('pointermove',e=>{
  if(!tp)return;const dx=e.clientX-tp.x,dy=e.clientY-tp.y;
@@ -887,6 +915,7 @@ function helpModal(){openMod(`<h2>Commandes (d'après le M8)</h2><dl>
 <dt>EDIT + ◀▶ / ▲▼</dt><dd>Petit / grand pas. Sur une colonne d'effet, EDIT + ▲▼ ouvre l'aide des effets : flèches pour choisir, relâcher EDIT pour insérer.</dd>
 <dt>EDIT + OPTION</dt><dd>Efface (coupe). Sur une note vide : NOTE OFF. Dans INS, MIX, EFX, PRJ : valeur par défaut.</dd>
 <dt>SHIFT + OPTION</dt><dd>Mode sélection. Puis OPTION copie, EDIT + OPTION coupe, SHIFT + EDIT colle. SHIFT + OPTION puis EDIT sur une chaîne, phrase ou instrument : clone (double appui sur une chaîne : clone profond avec ses phrases).</dd>
+<dt>POOL (instruments)</dt><dd>SHIFT + ▲ depuis MOD, onglet POL, ou PRJ ▸ INSTRUMENTS, ou EDIT + ▼ sur l'instrument 00 d'une phrase. Les 128 instruments avec VOL, PAN, DLY, RVB. Colonne nom : EDIT sur un slot vide crée un instrument, EDIT + ▲▼ le déplace (phrases, tables, effets INS/TBL, TRIG ENV et séquenceur suivent), EDIT + OPTION l'efface, SHIFT + OPTION le copie, SHIFT + EDIT le colle. PLAY à l'arrêt : écoute. OPTION + ▲▼ : ±8, OPTION + ◀▶ : premier / dernier. SHIFT + ◀ : phrase avec cet instrument par défaut, SHIFT + ▶ : INS.</dd>
 <dt>MOD (modulations)</dt><dd>SHIFT + ▲ depuis INS. 4 slots par instrument : AHD, ADSR (relâché par une note OFF ou l'effet OFF), DRUM, LFO, TRIG ENV (déclenché par un autre instrument 00-7F ou une piste 80-87), TRACKING (note ou vélocité ; VÉL TAKEOVER : la vélocité ne règle plus le volume). Temps en tics (24 par noire). AMT est signé. Sur VOLUME, un montant positif agit comme un VCA, un négatif comme un ducking. MOD AMT / RATE / BOTH agissent sur le slot suivant (4 → 1). SHIFT + OPTION copie le slot, SHIFT + EDIT le colle, EDIT + OPTION remet à la valeur par défaut.</dd>
 <dt>OPTION + flèches</dt><dd>SONG : ±16 lignes. CHAIN : ▲▼ chaîne précédente/suivante de la piste, ◀▶ piste. PHRASE : ▲▼ phrase de la chaîne, ◀▶ piste. INS/TBL : ◀▶ ±1, ▲▼ ±16. GRV : ◀▶ groove.</dd>
 <dt>OPTION + SHIFT / OPTION + PLAY</dt><dd>Mute / solo de la piste. OPTION + SHIFT + PLAY : tout effacer.</dd>
@@ -1020,12 +1049,12 @@ function randGen(){
 /* interface */
 const gridEl=$('#grid');gridEl.innerHTML=Array.from({length:128},(_,i)=>'<div class="pd" data-i="'+i+'"></div>').join('');
 const pads=[...gridEl.children];
-$('#sqsel').innerHTML=Array.from({length:8},(_,i)=>'<button class="sb" data-s="'+i+'" style="--c:'+SCOL[i]+'">'+(i+1)+'</button>').join('');
+$('#sqsel').innerHTML=Array.from({length:8},(_,i)=>'<button class="sb" data-s="'+i+'" style="--c:'+SCOL[i]+'">'+(i+1)+'</button>').join('');{const o=document.querySelector('#tabs .on');o&&o.scrollIntoView({inline:'nearest',block:'nearest'})}
 $('#encs').innerHTML=[0,1,2,3].map(i=>'<div class="en" data-e="'+i+'"><div class="kb"><i></i></div></div>').join('');
 const FNB=[['shift','Shift','',1],['back','Back','config'],['undo','Undo','redo'],['copy','Copy','dupl'],['paste','Paste','clear'],['rand','Rand','gen'],
  ['init','Init','×2'],['end','End','÷2'],['p0','16','◀'],['p1','32','▲'],['p2','48','▼'],['p3','64','▶'],
  ['track','Track','follow'],['gen','Gen',''],['mute','Mute',''],['stop','■',''],['play','▶','tap'],['help','?','']];
-$('#fn').innerHTML=FNB.map(([k,l,s2,cls])=>'<button class="fb'+(cls?' sh':'')+'" data-f="'+k+'">'+l+(s2?'<small>'+s2+'</small>':'')+'</button>').join('');
+$('#fn').innerHTML=FNB.map(([k,l,s2,cls])=>'<button class="fb'+(cls?' sh':'')+'" data-f="'+k+'">'+l+(s2?'<small>'+s2+'</small>':'')+'</button>').join('');{const o=document.querySelector('#tabs .on');o&&o.scrollIntoView({inline:'nearest',block:'nearest'})}
 /* pads */
 const PT=new Map();
 function heldPads(){return[...PT.values()].filter(p=>p.held)}
@@ -1266,15 +1295,15 @@ function renderStatus(){if(V.mode==='seq'){renderSeq();return}
  $('#msg').innerHTML=msg?'<b>'+esc(msg)+'</b>':sel?'<b>SÉLECTION</b> OPT copie · EDIT coupe':esc(hint());
  $('#mods').textContent=['shift','opt','edit'].filter(k=>H[k]).map(k=>k.toUpperCase()).join('+');
 }
-function hint(){if(V.fxp)return 'Flèches pour choisir, relâche EDIT pour insérer';return{groove:'EDIT+▲▼ règle la paire (swing), EDIT+◀▶ fin',fxs:'EDIT+OPTION : valeur par défaut',song:'SHIFT+▶ ouvre la chaîne',chain:'SHIFT+▶ ouvre la phrase',phrase:'SHIFT+▶ instrument',inst:'SHIFT+▲ : modulations',imod:'SHIFT+OPTION copie le slot, SHIFT+EDIT colle',table:'1 ligne par « TABLE TICS »',mix:'EDIT+◀▶ pour régler',proj:'EDIT pour lancer une action'}[V.view]}
+function hint(){if(V.fxp)return 'Flèches pour choisir, relâche EDIT pour insérer';const h={groove:'EDIT+▲▼ règle la paire (swing), EDIT+◀▶ fin',fxs:'EDIT+OPTION : valeur par défaut',song:'SHIFT+▶ ouvre la chaîne',chain:'SHIFT+▶ ouvre la phrase',phrase:'SHIFT+▶ instrument',pool:V=>V.pool.c?'EDIT+flèches règle, EDIT+OPT défaut':'EDIT+▲▼ déplace, EDIT vide = nouveau, PLAY écoute',inst:'SHIFT+▲ : modulations',imod:'SHIFT+OPTION copie le slot, SHIFT+EDIT colle',table:'1 ligne par « TABLE TICS »',mix:'EDIT+◀▶ pour régler',proj:'EDIT pour lancer une action'}[V.view];return typeof h==='function'?h(V):h}
 function fxPicker(){const c=FX[FXO[V.fxp.i]];return'<div class="fxp"><div class="fd"><b>'+c+'</b> '+esc(FXD[c]||'')+'</div><div class="fg">'+FXO.map((x,j)=>'<span data-fxi="'+j+'" class="'+(j===V.fxp.i?'on':'')+'">'+FX[x]+'</span>').join('')+'</div></div>'}
-const KC={gv:'kv',chain:'kc',phrase:'kc',ins:'ki',note:'kn',vol:'kv',fx:'kf',val:'kx',sx:'ks'};
-function fmtK(k,v){return k==='note'?noteStr(v):k==='fx'?FX[v||0]:hex(v)}
+const KC={iname:'ki',gv:'kv',chain:'kc',phrase:'kc',ins:'ki',note:'kn',vol:'kv',fx:'kf',val:'kx',sx:'ks'};
+function fmtK(k,v){return k==='iname'?PAD(instDesc(v==null?null:P.inst[v]),12):k==='note'?noteStr(v):k==='fx'?FX[v||0]:hex(v)}
 function cell(view,r,c,k,v,extra){const cv=V[view],e=v==null||((k==='fx'||k==='val')&&!v);return'<span class="c '+KC[k]+(e?' e':'')+(cv.r===r&&cv.c===c?' cur':'')+(inSel(r,c)?' sel':'')+(extra||'')+'" data-r="'+r+'" data-c="'+c+'">'+fmtK(k,v)+'</span>'}
 const PAD=(s,n)=>(s+' '.repeat(n)).slice(0,n);
 function gridLines(view,head,rowLbl,playRow){
  const g=GRID[view],cv=V[view],L=[];
- const top=view==='song'?clamp(cv.r-7,0,240):0;
+ const top=g.rows>16?clamp(cv.r-7,0,g.rows-16):0;
  L.push(head[0]);L.push('<span class="h">'+head[1]+'</span>');
  for(let r=top;r<top+16;r++){
   const pr=playRow(r);let s='<span class="rn'+(r%4===0?' rb':'')+(pr===true?' pl':'')+'" data-r="'+r+'" data-c="-1">'+rowLbl(r)+'</span>';
@@ -1297,6 +1326,9 @@ function render(){
   const uses=P.chains.reduce((n,c)=>n+(c?c.filter(x=>x.p===id).length:0),0);
   L=gridLines('phrase',['<span class="t">PHRASE '+hex(id)+(uses>1?'*':'')+'</span>  piste '+(V.track+1)+(MS.mute[V.track]?' MUTE':MS.solo[V.track]?' SOLO':''),'  N   V  I  FX1    FX2    FX3'],r=>r.toString(16).toUpperCase(),r=>pl&&pos.some(p=>p&&p.ph===id&&p.step===r));
   L.push('<span class="h">INS '+hex(phraseIns(V.phrase.r))+' '+TYPEL[I.type]+'</span>');
+ }else if(v==='pool'){
+  V.inst.id=V.pool.r;const n=P.inst.filter(x=>x).length;
+  L=gridLines('pool',['<span class="t">INSTRUMENT POOL</span>  '+n+'/128','   INSTRUMENT   VO PA DL RV'],r=>hex(r),r=>pl?play.tracks.some(tr=>tr.voice&&tr.ins===r&&tr.voice.alive(ac.currentTime)):false);
  }else if(v==='groove'){
   const G=P.grooves[V.groove.id]||[];let sum=0,n=0;for(let r=0;r<16;r++){if(G[r]==null)break;sum+=G[r];n++}
   L=gridLines('groove',['<span class="t">GROOVE '+hex(V.groove.id)+'</span>  '+(V.groove.id===(P.groove||0)?'(défaut)':''),'  TICS'],r=>r.toString(16).toUpperCase(),()=>false);
@@ -1305,7 +1337,7 @@ function render(){
   L=gridLines('table',['<span class="t">TABLE '+hex(V.table.id)+'</span>  instrument '+hex(V.table.id),'  TR V  FX1    FX2    FX3'],r=>r.toString(16).toUpperCase(),()=>false);
  }else{
   const rows=rowsOf(v),cv=V[v];cv.r=clamp(cv.r,0,rows.length-1);
-  if(panelMode()){scr.innerHTML=miPanel(P.inst[V.inst.id]||DEF,rows,cv.r);$('#tabs').innerHTML=TABS.map(([k,l])=>'<button data-v="'+k+'" class="'+(k===v?'on':'')+'">'+l+'</button>').join('');$('#bpm').innerHTML=(isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM';renderStatus();return}
+  if(panelMode()){scr.innerHTML=miPanel(P.inst[V.inst.id]||DEF,rows,cv.r);$('#tabs').innerHTML=TABS.map(([k,l])=>'<button data-v="'+k+'" class="'+(k===v?'on':'')+'">'+l+'</button>').join('');{const o=document.querySelector('#tabs .on');o&&o.scrollIntoView({inline:'nearest',block:'nearest'})}$('#bpm').innerHTML=(isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM';renderStatus();return}
   const title={imod:'MODULATION '+hex(V.inst.id),inst:'INSTRUMENT '+hex(V.inst.id),mix:'MIXEUR',proj:'PROJET',fxs:'EFFETS'}[v];
   L.push('<span class="t">'+title+'</span>');L.push('');
   const top=clamp(cv.r-8,0,Math.max(0,rows.length-16));
@@ -1314,7 +1346,7 @@ function render(){
    L.push('<span class="kp'+(x.head?' mh':'')+'">'+PAD(x.l,15)+'</span><span class="c kx'+(r===cv.r?' cur':'')+'" data-r="'+r+'" data-c="0">'+esc(x.show())+'</span>'+bar)}
  }
  scr.innerHTML=L.map(l=>'<div class="ln">'+l+'</div>').join('')+(V.fxp?fxPicker():'');
- $('#tabs').innerHTML=TABS.map(([k,l])=>'<button data-v="'+k+'" class="'+(k===v?'on':'')+'">'+l+'</button>').join('');
+ $('#tabs').innerHTML=TABS.map(([k,l])=>'<button data-v="'+k+'" class="'+(k===v?'on':'')+'">'+l+'</button>').join('');{const o=document.querySelector('#tabs .on');o&&o.scrollIntoView({inline:'nearest',block:'nearest'})}
  $('#bpm').innerHTML=(isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM';
  renderStatus();
 }
