@@ -1,4 +1,4 @@
-// Moteurs Plaits et Rings (Mutable Instruments, licence MIT) en WebAssembly.
+// Moteurs Plaits, Rings et Braids (Mutable Instruments, licence MIT) en WebAssembly.
 // Reçoit des événements datés (en échantillons) et rend 8 pistes stéréo.
 class MIProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -29,6 +29,10 @@ class MIProcessor extends AudioWorkletProcessor {
       case 'rset': e.r_set(x.t, x.i, x.v); break;
       case 'rtrig': e.r_trig(x.t, x.note, x.vel); break;
       case 'rnote': e.r_note(x.t, x.note); break;
+      case 'bset': e.b_set(x.t, x.i, x.v); break;
+      case 'btrig': e.b_trig(x.t, x.note, x.vel); break;
+      case 'bnote': e.b_note(x.t, x.note); break;
+      case 'bgate': e.b_gate(x.t, x.on); break;
     }
   }
   renderAll(off, len) { for (let t = 0; t < 8; t++) if (this.act[t]) this.e.render(t, off, len); }
