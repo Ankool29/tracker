@@ -103,7 +103,9 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const hex=v=>v==null?'--':(v&255).toString(16).toUpperCase().padStart(2,'0');
 const sx=v=>v>127?v-256:v;
 const NN=['C-','C#','D-','D#','E-','F-','F#','G-','G#','A-','A#','B-'];
-const noteStr=n=>n==null?'---':n<0?'OFF':NN[n%12]+Math.floor(n/12);
+const QN=['C+','Dd','D+','Ed','E+','F+','Gd','G+','Ad','A+','Bd','B+'];/* quarts de ton : + = demi-dièse, d = demi-bémol */
+const noteStr=n=>{if(n==null)return'---';if(n<0)return'OFF';const h=Math.round(n*2),s=h>>1;return(h&1?QN[s%12]:NN[s%12])+Math.floor(s/12)};
+const degName=(k,j,N)=>{if(N!==24)return NN[(k+j)%12].replace('-',' ');const s=(k+(j>>1))%12;return j&1?QN[s]:NN[s].replace('-',' ')};
 const FX=['---','ARP','CHA','CUT','DEL','DLY','HOP','KIL','OFF','PAN','PIT','PSL','RES','RET','RVB','TBL','TPO','VOL','FIN','GRV','INS','PBN','PVB','STA','TIC','TSP','SCA','SCG','SLI','MFX'];
 const FXO=FX.map((_,i)=>i).slice(1).sort((a,b)=>FX[a]<FX[b]?-1:1);
 const FXD={MFX:'Envoi vers le MOD FX (chorus, flanger, phaser)',SLI:'Joue la slice XX du sample (instrument SAMPLER)',SCA:'Gamme de la piste : X tonalité (0 = C … B), Y gamme 0-F',SCG:'Gamme globale : X tonalité, Y gamme 0-F (pour tout le morceau)',ARP:'Arpège : note, +X, +Y demi-tons',CHA:'Chance : X pour la note, Y pour les effets à droite (0 jamais, F toujours). Table : tout à gauche (00-FF)',CUT:'Cutoff du filtre (Plaits : timbre, Rings : brightness)',DEL:'Retarde la ligne de XX tics',DLY:'Envoi vers le delay',FIN:'Accord fin, −1 à +1 demi-ton',GRV:'Groove XX pour la piste',HOP:'Phrase : va à la ligne Y de la phrase suivante (FF arrête la piste). Table : saute à Y, X fois (X=0 toujours)',INS:'Change d’instrument',KIL:'Coupe la note après XX tics',OFF:'Relâche la note après XX tics',PAN:'Panoramique (80 = centre)',PBN:'Pitch bend continu (00-7F monte, 80-FF descend)',PIT:'Décalage en demi-tons (signé)',PSL:'Glissé de hauteur en XX tics',PVB:'Vibrato : X vitesse, Y profondeur',RES:'Résonance (Plaits : morph, Rings : damping)',RET:'Retrig : Y tics, rampe de volume X (1-7 baisse, 8-F monte) ; Y=0 : un retrig après X tics',RVB:'Envoi vers la reverb',STA:'Départ du sample',TBL:'Table XX pour l’instrument',TIC:'Vitesse de la table : 01-FB tics par ligne, 00 une ligne par note, FC octave → ligne, FD vélocité → ligne, FE note → ligne (HOP pour limiter), FF 200 Hz',TPO:'Tempo (hex)',TSP:'Transposition globale (signée)',VOL:'Volume'};
@@ -134,10 +136,16 @@ function mkEQ(t,I,nodes){const L=nodes||[ac.createBiquadFilter(),ac.createBiquad
 /* ---------- gammes (vue SCALE) ---------- */
 const SCP=[['CHROMATIQUE',[0,1,2,3,4,5,6,7,8,9,10,11]],['MAJEUR',[0,2,4,5,7,9,11]],['MINEUR',[0,2,3,5,7,8,10]],['MINEUR HARMO',[0,2,3,5,7,8,11]],['MINEUR MÉLO',[0,2,3,5,7,9,11]],['DORIEN',[0,2,3,5,7,9,10]],['PHRYGIEN',[0,1,3,5,7,8,10]],['LYDIEN',[0,2,4,6,7,9,11]],['MIXOLYDIEN',[0,2,4,5,7,9,10]],['LOCRIEN',[0,1,3,5,6,8,10]],['PENTA MAJ',[0,2,4,7,9]],['PENTA MIN',[0,3,5,7,10]],['BLUES',[0,3,5,6,7,10]],['PAR TONS',[0,2,4,6,8,10]],['HIRAJOSHI',[0,2,3,7,8]],['PHRYGIEN DOM',[0,1,4,5,7,8,10]],['HONGROIS MIN',[0,2,3,6,7,8,11]],['MAQAM RAST',[0,2,4,5,7,9,11],{4:-50,11:-50}],['MAQAM BAYATI',[0,2,3,5,7,8,10],{2:-50}],['SLENDRO',[0,2,5,7,9],{2:40,5:-20,9:20}]];
 const mkScale=i=>{const [name,iv,o]=SCP[i]||SCP[0];return{name,en:Array.from({length:12},(_,k)=>iv.includes(k)?1:0),off:Array.from({length:12},(_,k)=>(o&&o[k])||0)}};
+/* gammes en 24-EDO (quarts de ton) : degrés en demi-pas de 50 cents */
+const SCP24=[['CHROMA 24',Array.from({length:24},(_,i)=>i)],['RAST',[0,4,7,10,14,18,21]],['BAYATI',[0,3,6,10,14,16,20]],['SABA',[0,3,6,8,14,16,20]],['HIJAZ',[0,2,8,10,14,16,20]],['NAHAWAND',[0,4,6,10,14,16,22]],['SIKAH',[0,3,7,11,14,17,21]],['NEUTRE',[0,3,7,10,14,17,21]]];
+const mkScale24=i=>{const [name,iv]=SCP24[i]||SCP24[0];return{name,n:24,en:Array.from({length:24},(_,k)=>iv.includes(k)?1:0),off:Array(24).fill(0)}};
+function scaleTo(S,N){if((S.n||12)===N)return S;if(N===24)return{name:S.name,n:24,en:Array.from({length:24},(_,j)=>j&1?0:S.en[j>>1]),off:Array.from({length:24},(_,j)=>j&1?0:S.off[j>>1])};
+ return{name:S.name,en:Array.from({length:12},(_,j)=>S.en[2*j]|0),off:Array.from({length:12},(_,j)=>S.off[2*j]||0)}}
 const mkScales=()=>Array.from({length:16},(_,i)=>mkScale(i));
 const scaleTrivial=S=>!S||S.en.every(x=>x)&&S.off.every(x=>!x);
-const inScale=(n,S,k)=>!!S.en[((Math.round(n)-k)%12+12)%12];
-function qz(n,S,k){if(!S.en.some(x=>x))return n;const r=Math.round(n);for(let d=0;d<12;d++){if(inScale(r-d,S,k))return r-d;if(inScale(r+d,S,k))return r+d}return r}
+const scN=S=>S&&S.n===24?24:12,scIdx=(n,S,k)=>{const N=scN(S);return((Math.round((n-k)*N/12))%N+N)%N};
+const inScale=(n,S,k)=>!!S.en[scIdx(n,S,k)];
+function qz(n,S,k){if(!S.en.some(x=>x))return n;const u=12/scN(S),r=Math.round((n-k)/u);for(let d=0;d<=scN(S);d++){if(S.en[((r-d)%scN(S)+scN(S))%scN(S)])return k+(r-d)*u;if(S.en[((r+d)%scN(S)+scN(S))%scN(S)])return k+(r+d)*u}return n}
 const scaleName=id=>{const S=P.scales&&P.scales[id];return hex(id)+' '+(S?S.name:'?')};
 
 const ticFmt=v=>v===0?'00 PAR NOTE':v===0xFC?'FC OCTAVE':v===0xFD?'FD VÉLOCITÉ':v===0xFE?'FE NOTE':v===0xFF?'FF 200 Hz':v>0xFC?hex(v):hex(v)+' tics';
@@ -565,7 +573,7 @@ function advance(tr,i,t){
 }
 const pitchOf=tr=>{
  const I=getInst(tr.ins==null?0:tr.ins),on=I.tsp!==0;let n=tr.base+(on?(tr.xp||0):0)+tr.tOff+tr.arpOff+tr.pit,d=0;
- if(on){const sc=tr.sca||{k:P.key||0,id:P.scale||0},S=P.scales&&P.scales[sc.id];if(S&&!scaleTrivial(S)){n=qz(n,S,sc.k);d=(S.off[((n-sc.k)%12+12)%12]||0)/100}}
+ if(on){const sc=tr.sca||{k:P.key||0,id:P.scale||0},S=P.scales&&P.scales[sc.id];if(S&&!scaleTrivial(S)){n=qz(n,S,sc.k);d=(S.off[scIdx(n,S,sc.k)]||0)/100}}
  return n+d+(tr.fin||0)+(tr.bend||0)+(tr.vib||0)+(tr.modPit||0)};
 function scaFx(tr,fx){if('SCA' in fx)tr.sca={k:(fx.SCA>>4)%12,id:fx.SCA&15};if('SCG' in fx){P.key=(fx.SCG>>4)%12;P.scale=fx.SCG&15}}
 function updPitch(tr,t,sm){if(tr.voice)tr.voice.setPitch(pitchOf(tr),t,sm&&!tr.glide?-1:tr.glide)}
@@ -712,7 +720,7 @@ const GRID={
 };
 const MAX={chain:254,phrase:254,ins:127,note:119,vol:255,val:255,sx:255,fx:FX.length-1,gv:255};
 function stepKind(k,v,d,big){
- if(k==='note'){let n=clamp(v+d*(big?12:1),-1,119);const S=P.scales&&P.scales[P.scale||0],kk=P.key||0;if(!big&&n>=0&&S&&!scaleTrivial(S)&&S.en.some(x=>x))while(n>=0&&n<=119&&!inScale(n,S,kk))n+=d;return clamp(n,-1,119)}
+ if(k==='note'){const q=P.edo===24?.5:1;let n=clamp(v+d*(big?12:q),-1,119);if(n>=0&&q===1&&v>=0&&v%1)n=Math.round(n);const S=P.scales&&P.scales[P.scale||0],kk=P.key||0;if(!big&&n>=0&&S&&!scaleTrivial(S)&&S.en.some(x=>x))while(n>=0&&n<=119&&!inScale(n,S,kk))n+=d*q;return clamp(n,-1,119)}
  if(k==='fx'){const n=FXO.length,j=Math.max(0,FXO.indexOf(v));return FXO[((j+d*(big?4:1))%n+n)%n]}
  if(k==='sx')return(v+d*(big?12:1)+256)&255;
  return clamp(v+d*(big?16:1),0,MAX[k]);
@@ -829,10 +837,11 @@ function scaleRows(){
  const rows=[{l:'SCALE',show:()=>hex(id)+(id===(P.scale||0)?' (défaut)':''),step:d=>{V.scale.id=clamp(id+Math.sign(d),0,15)}},
   {l:'TONALITÉ',show:()=>NN[k].replace('-',''),big:1,step:d=>{P.key=((k+Math.sign(d))%12+12)%12;dirtyP()},reset:()=>{P.key=0;dirtyP()}},
   {l:'NOM',show:()=>S.name+' ✎',act:()=>{const n=prompt('Nom de la gamme',S.name);if(n!=null){S.name=n.toUpperCase().slice(0,14)||S.name;dirty();render()}}},
-  {l:'PRÉRÉGLAGE',show:()=>(SCP[V.scale.pi]||SCP[0])[0]+' ▸',big:1,step:d=>{V.scale.pi=((V.scale.pi+Math.sign(d))%SCP.length+SCP.length)%SCP.length},act:()=>{P.scales[id]=mkScale(V.scale.pi);toast('GAMME '+SCP[V.scale.pi][0]);dirty();dirtyP()}},
+  {l:'DEGRÉS',show:()=>scN(S)===24?'24 (QUARTS DE TON)':'12 (DEMI-TONS)',big:1,step:()=>{P.scales[id]=scaleTo(S,scN(S)===24?12:24);V.scale.pi=0;dirtyP()}},
+  {l:'PRÉRÉGLAGE',show:()=>{const L=scN(S)===24?SCP24:SCP;return(L[V.scale.pi]||L[0])[0]+' ▸'},big:1,step:d=>{const L=scN(S)===24?SCP24:SCP;V.scale.pi=((V.scale.pi+Math.sign(d))%L.length+L.length)%L.length},act:()=>{const t24=scN(S)===24,L=t24?SCP24:SCP,i=V.scale.pi%L.length;P.scales[id]=t24?mkScale24(i):mkScale(i);toast('GAMME '+L[i][0]);dirty();dirtyP()}},
   {l:'',show:()=>'EN   DÉCALAGE',hd:1}];
- for(let j=0;j<12;j++){const nm=NN[(k+j)%12].replace('-',' ');
-  rows.push({l:' '+nm+'  +'+j,show:()=>S.en[j]?'ON':'--',big:1,step:()=>{S.en[j]^=1;dirtyP()},act:()=>{S.en[j]^=1;dirty();dirtyP()},reset:()=>{S.en[j]=1},
+ const SN=scN(S);for(let j=0;j<SN;j++){const nm=degName(k,j,SN);
+  rows.push({l:' '+nm+'  +'+(SN===24?(j/2).toFixed(1).replace('.0',''):j),show:()=>S.en[j]?'ON':'--',big:1,step:()=>{S.en[j]^=1;dirtyP()},act:()=>{S.en[j]^=1;dirty();dirtyP()},reset:()=>{S.en[j]=1},
    c2:{show:()=>{const o=S.off[j];return(o<0?'-':'+')+(Math.abs(o)/100).toFixed(2)},big:100,step:d=>{S.off[j]=clamp(S.off[j]+d,-2400,2400);dirtyP()},reset:()=>{S.off[j]=0}}})}
  return rows;
 }
@@ -884,6 +893,7 @@ function projRows(){return[
  {l:'TEMPO',show:()=>P.bpm+' BPM (EDIT = tap)',big:10,step:d=>{P.bpm=clamp(P.bpm+d,40,300);applyMix()},act:tapTempo,reset:()=>{P.bpm=120;applyMix()}},
  {l:'TRANSPOSE',show:()=>{const v=P.transp||0;return(v>0?'+':'')+v},big:12,step:d=>{P.transp=clamp((P.transp||0)+d,-48,48)},reset:()=>{P.transp=0}},
  {l:'SCALE',show:()=>scaleName(P.scale||0)+' '+NN[P.key||0].replace('-',''),act:()=>{V.scale.id=P.scale||0;enter('scale');render()},step:d=>{P.scale=clamp((P.scale||0)+d,0,15)},reset:()=>{P.scale=0}},
+ {l:'SAISIE NOTES',show:()=>P.edo===24?'QUARTS DE TON (24)':'DEMI-TONS (12)',big:1,step:()=>{P.edo=P.edo===24?12:24}},
  {l:'LIVE QUANTIZE',show:()=>LQ(P.lq||0),step:d=>{P.lq=clamp((P.lq||0)+d,0,64)},reset:()=>{P.lq=0}},
  {l:'GROOVE',show:()=>hex(P.groove||0),step:d=>{P.groove=clamp((P.groove||0)+d,0,31)},reset:()=>{P.groove=0}},
  {l:'INSTRUMENTS',show:()=>P.inst.filter(x=>x).length+'/128 · POOL ▸',act:()=>{enter('pool');render()}},
@@ -1232,7 +1242,7 @@ function helpModal(){openMod(`<h2>Commandes (d'après le M8)</h2><dl>
 <dt>RENDU WAV</dt><dd>PRJ ▸ RENDU WAV. Joue le morceau en temps réel et l'enregistre : mix stéréo, ou pistes séparées (8 pistes + retour delay/reverb, dans un .zip). Chaque piste s'arrête à la fin de sa colonne de chaînes ; la queue laisse finir reverb et delay. Les mutes et solos sont respectés. Ensuite : Partager (vers une autre app), Télécharger, ou → Sample (pour le réutiliser dans le tracker).</dd>
 <dt>SAMPLE EDITOR</dt><dd>INS (type SAMPLER) ▸ ÉDITER / REC. SÉLECTION et BOUCLE ont deux colonnes (◀▶) : début et fin. EDIT + ◀▶ règle finement (zoom auto), EDIT + ▲▼ grossièrement, OPTION + ▲▼ / ◀▶ cale sur le tempo (4 pas / 1 pas). SLICE : EDIT ajoute un marqueur au début de la sélection, ou à la tête de lecture pendant l'écoute (lazy chop : lance PLAY puis tape EDIT en rythme) ; EDIT + OPTION le supprime. PROCESS : choisir avec EDIT + ◀▶, appliquer avec EDIT (sur la sélection, ou tout le sample si rien n'est sélectionné). ANNULER garde 6 étapes. REC : MICRO, SORTIE (resampling), SORTIE + SONG (lance le morceau). SAUVER crée un nouveau sample ; ÉCRASER remplace un sample importé. OPTION seul : retour à INS. Dans INS, SLICES = FICHIER joue la slice selon la note (C-4 = 00, C#4 = 01…) ; l'effet SLI XX joue la slice XX. Si BOUCLE est activée dans INS, la boucle du fichier est utilisée.</dd>
 <dt>Mode LIVE</dt><dd>Dans SONG, SHIFT + ◀ entre ou sort du mode live. PLAY sur une case met la chaîne en attente pour sa piste ; elle démarre à la fin de la chaîne en cours (ou sur la grille de LIVE QUANTIZE dans PRJ : 01-40 pas ; une piste arrêtée démarre sur la mesure suivante). En live, chaque piste boucle sa chaîne. SHIFT + PLAY : arrête la piste (ou annule l'attente) ; sur une piste déjà arrêtée, arrête tout. ◀ + PLAY : met toute la ligne en attente (aussi hors live). Les cases en attente clignotent, les pistes qui jouent sont en vert.</dd>
-<dt>SCALE (gammes)</dt><dd>SHIFT + ▲ depuis GRV, onglet SCL, ou PRJ ▸ SCALE. 16 gammes par projet ; la gamme 00 est celle par défaut (PRJ ▸ SCALE). TONALITÉ = note de base. Pour chaque degré : EN (ON / --) et un décalage de −24.00 à +24.00 demi-tons (micro-tonal). PRÉRÉGLAGE : choisir avec EDIT + ◀▶, appliquer avec EDIT. Les notes jouées (transposition de projet et de chaîne, ARP, PIT, tables) sont ramenées sur la gamme, et la saisie des notes saute les degrés absents. Effets SCA XY (piste) et SCG XY (global) : X tonalité, Y gamme. TRANSP. = OFF dans INS ignore gamme et transpositions (batterie).</dd>
+<dt>SCALE (gammes)</dt><dd>DEGRÉS : 12 (demi-tons) ou 24 (quarts de ton, 24-EDO) ; en 24, les notes s'écrivent avec + (demi-dièse) ou d (demi-bémol), par exemple E+4 ou Ed4, et PRJ ▸ SAISIE NOTES = QUARTS DE TON fait avancer EDIT + ◀▶ d'un quart de ton. SHIFT + ▲ depuis GRV, onglet SCL, ou PRJ ▸ SCALE. 16 gammes par projet ; la gamme 00 est celle par défaut (PRJ ▸ SCALE). TONALITÉ = note de base. Pour chaque degré : EN (ON / --) et un décalage de −24.00 à +24.00 demi-tons (micro-tonal). PRÉRÉGLAGE : choisir avec EDIT + ◀▶, appliquer avec EDIT. Les notes jouées (transposition de projet et de chaîne, ARP, PIT, tables) sont ramenées sur la gamme, et la saisie des notes saute les degrés absents. Effets SCA XY (piste) et SCG XY (global) : X tonalité, Y gamme. TRANSP. = OFF dans INS ignore gamme et transpositions (batterie).</dd>
 <dt>POOL (instruments)</dt><dd>SHIFT + ▲ depuis MOD, onglet POL, ou PRJ ▸ INSTRUMENTS, ou EDIT + ▼ sur l'instrument 00 d'une phrase. Les 128 instruments avec VOL, PAN, DLY, RVB. Colonne nom : EDIT sur un slot vide crée un instrument, EDIT + ▲▼ le déplace (phrases, tables, effets INS/TBL, TRIG ENV suivent), EDIT + OPTION l'efface, SHIFT + OPTION le copie, SHIFT + EDIT le colle. PLAY à l'arrêt : écoute. OPTION + ▲▼ : ±8, OPTION + ◀▶ : premier / dernier. SHIFT + ◀ : phrase avec cet instrument par défaut, SHIFT + ▶ : INS.</dd>
 <dt>MOD (modulations)</dt><dd>SHIFT + ▲ depuis INS. 4 slots par instrument : AHD, ADSR (relâché par une note OFF ou l'effet OFF), DRUM, LFO, TRIG ENV (déclenché par un autre instrument 00-7F ou une piste 80-87), TRACKING (note ou vélocité ; VÉL TAKEOVER : la vélocité ne règle plus le volume). Temps en tics (24 par noire). AMT est signé. Sur VOLUME, un montant positif agit comme un VCA, un négatif comme un ducking. MOD AMT / RATE / BOTH agissent sur le slot suivant (4 → 1). SHIFT + OPTION copie le slot, SHIFT + EDIT le colle, EDIT + OPTION remet à la valeur par défaut.</dd>
 <dt>OPTION + flèches</dt><dd>SONG : ±16 lignes. CHAIN : ▲▼ chaîne précédente/suivante de la piste, ◀▶ piste. PHRASE : ▲▼ phrase de la chaîne, ◀▶ piste. INS/TBL : ◀▶ ±1, ▲▼ ±16. GRV : ◀▶ groove.</dd>
@@ -1385,7 +1395,7 @@ function frame(){
 }
 fit();render();requestAnimationFrame(frame);
 
-window.TRK={openScale:i=>{setMode('trk');V.scale.id=i;enter('scale');render()},toast,get P(){return P},get ac(){return ac},get mode(){return V.mode},initAudio,getInst,mkVoice,dirty,openMod,closeMod,setMode,nextMode,immMenu,goFull,esc,vib,hex,editIns:orcaIns,instName:id=>hex(id)+' '+(P.inst[id]?instDesc(P.inst[id]):'(vide : WAV)'),setBpm:v=>{P.bpm=clamp(Math.round(v),40,300);applyMix();dirty()}};
+window.TRK={noteStr,writeNote:(n,adv)=>{const id=V.phrase.id;const ph=P.phrases[id]||(P.phrases[id]=mkPhrase());const r=V.phrase.r,st=ph[r];st.n=clamp(Math.round(n*2)/2,0,119);if(st.i==null)st.i=last.ins;last.note=st.n;if(adv!==false)V.phrase.r=(r+1)%16;dirty();return{id,r}},phraseInfo:()=>({id:V.phrase.id,r:V.phrase.r,ins:last.ins}),get edo(){return P.edo||12},openScale:i=>{setMode('trk');V.scale.id=i;enter('scale');render()},toast,get P(){return P},get ac(){return ac},get mode(){return V.mode},initAudio,getInst,mkVoice,dirty,openMod,closeMod,setMode,nextMode,immMenu,goFull,esc,vib,hex,editIns:orcaIns,instName:id=>hex(id)+' '+(P.inst[id]?instDesc(P.inst[id]):'(vide : WAV)'),setBpm:v=>{P.bpm=clamp(Math.round(v),40,300);applyMix();dirty()}};
 window.__dbg=()=>({get lsh(){return lsh},get lpre(){return lpre},applyMix,buildMFX,renderModal,SAMPLES,SE,get play(){return play},trigger,tickTrack,mkTr,ac,ana,miReady,miErr,audition,initAudio,enter,render,V,P});
 try{if(!localStorage.getItem('tracker.vu')){localStorage.setItem('tracker.vu','1');setTimeout(helpModal,300)}}catch(e){}
 }

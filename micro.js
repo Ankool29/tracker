@@ -55,6 +55,8 @@ function hexSVG(){
  return out+'</svg>';
 }
 const hexF=st=>base()*c2r(hexCents(st).c);
+/* écrit la touche dans la phrase courante du tracker (12 ou 24 notes par octave) */
+function recNote(st){const t0=Math.round(tNote(base())),n=t0+(S.edo===24?st/2:st);const r=T.writeNote(n);S.last=T.noteStr(n);const el=$('#mrecinfo');if(el){const f=T.phraseInfo();el.innerHTML=`Phrase <b>${T.hex(f.id)}</b>, ligne <b>${T.hex(f.r)}</b> · dernière note <b>${esc(S.last)}</b>. Chaque touche écrit sa note et descend d'une ligne.`}}
 
 /* ---------- son ---------- */
 let out=null,waves={};
@@ -198,7 +200,8 @@ function draw(){
   const tabs=`<div class="mrow"><button data-a="kbh" class="${S.kbm==='hex'?'p':''}">GRILLE HEX</button><button data-a="kbl" class="${S.kbm!=='hex'?'p':''}">TOUCHES</button><button data-a="o-">Octave −</button><button data-a="o+">Octave +</button></div>`;
   if(S.kbm==='hex'){const M=hexMap();
   h=tabs+`<div class="mrow"><select id="medo">${EDOS.map(n=>`<option value="${n}" ${n===S.edo?'selected':''}>${n?n+' notes égales (EDO '+n+')':'MA GAMME (labo) : '+esc(S.lab.name)}</option>`).join('')}</select><button data-a="hr-">−</button><button data-a="hr+">+</button></div>
-  <div class="mrow"><button data-a="lay" class="p">${S.lay==='wh'?'DISPOSITION : WICKI-HAYDEN':'DISPOSITION : BOSANQUET'}</button></div>
+  <div class="mrow"><button data-a="lay" class="p">${S.lay==='wh'?'DISPOSITION : WICKI-HAYDEN':'DISPOSITION : BOSANQUET'}</button><button data-a="rec" class="${S.rec?'p':''}" style="${S.rec?'background:#ff5a5a;border-color:#ff5a5a;color:#fff':''}">${S.rec?'● ÉCRIT DANS LA PHRASE':'○ ÉCRIRE DANS LA PHRASE'}</button></div>
+  ${S.rec?(()=>{const f=T.phraseInfo();return`<p class="mn" id="mrecinfo">Phrase <b>${T.hex(f.id)}</b>, ligne <b>${T.hex(f.r)}</b>, instrument ${T.hex(f.ins)}${S.last?' · dernière note '+esc(S.last):''}. Chaque touche écrit sa note et descend d'une ligne. ${S.edo===24?'Pour l\'entendre juste dans le tracker, garde une gamme chromatique ou en 24 degrés (vue SCALE).':''}</p>`})():''}
   <p class="mn">${S.lay==='wh'?`→ = un ton (${M.tone} pas), ↗ = une quinte (${M.fifth} pas), ↖ = une quarte (${M.fourth} pas). Deux rangées plus haut, même colonne = une octave. Accord majeur : la touche, → → (tierce) et ↗ (quinte).`:`Bosanquet : → = un ton (${M.tone} pas), ↗ = un demi-ton diatonique (${M.ur} pas), ↖ = ${M.ul} pas. Deux rangées plus haut = ${M.ur+M.ul} pas plus aigu : en 31 ou 53, ce sont les toutes petites nuances entre les notes du piano.`}${S.edo?' 1 pas = '+(1200/S.edo).toFixed(1)+' cents.':''} Une forme d'accord se joue pareil partout. Glisse le doigt d'une touche à l'autre. Vert = tonique.</p>
   ${hexSVG()}
   <p class="mn">${S.edo?'En EDO '+S.edo+', l\'octave est coupée en '+S.edo+' pas égaux ; les touches marquées d\'une lettre tombent pile sur le piano, les autres affichent la note la plus proche et l\'écart. Le tracker ne joue pour l\'instant que des gammes à 12 degrés : ces tempéraments sont à explorer ici.':'Les touches grises sont les degrés désactivés de ta gamme.'}</p>`;
@@ -246,6 +249,7 @@ root.addEventListener('click',e=>{
  if(a==='o-'){S.oct=clamp(S.oct-1,-2,2);draw()}else if(a==='o+'){S.oct=clamp(S.oct+1,-2,2);draw()}
  else if(a==='cmp'){S.cmp=!S.cmp;draw()}
  else if(a==='kbh'||a==='kbl'){S.kbm=a==='kbh'?'hex':'list';LS('tracker.micro.kbm',S.kbm);draw()}
+ else if(a==='rec'){if(S.edo&&S.edo!==12&&S.edo!==24){toast('ÉCRITURE : 12 OU 24 SEULEMENT');return}S.rec=!S.rec;draw()}
  else if(a==='lay'){S.lay=S.lay==='wh'?'bos':'wh';LS('tracker.micro.lay',S.lay);draw()}
  else if(a==='hr-'||a==='hr+'){S.hrows=clamp(S.hrows+(a==='hr+'?1:-1),4,12);LS('tracker.micro.hr',S.hrows);draw()}
  else if(a==='k-'||a==='k+'){S.key=(S.key+(a==='k+'?1:11))%12;if(S.drone){S.drone();S.drone=tone(base()/2,null,null,.7)}draw()}
@@ -264,17 +268,17 @@ root.addEventListener('input',e=>{const r=e.target.dataset&&e.target.dataset.r;i
 root.addEventListener('change',e=>{
  if(e.target.id==='mpre'){const v=e.target.value;if(v==='s'){scaleMenu();return}if(v!==''){loadPre(+v);draw()}}
  if(e.target.id==='mslot'){S.slot=+e.target.value}
- if(e.target.id==='medo'){S.edo=+e.target.value;LS('tracker.micro.edo',S.edo);draw()}
+ if(e.target.id==='medo'){S.edo=+e.target.value;if(S.edo&&S.edo!==12&&S.edo!==24)S.rec=false;LS('tracker.micro.edo',S.edo);draw()}
 });
 function scaleMenu(){const P=T.P;T.openMod('<h2>Charger une SCALE du tracker</h2><div class="row">'+Array.from({length:16},(_,i)=>{const s=P.scales&&P.scales[i];return'<button data-ms="'+i+'">'+T.hex(i)+(s?' '+esc(s.name):'')+'</button>'}).join('')+'<button data-x>Annuler</button></div>');
- document.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>{const s=P.scales[+b.dataset.ms];if(s){S.lab={name:s.name,en:s.en.slice(),off:s.off.map(v=>clamp(Math.round(v),-100,100))};S.lab.en[0]=1;S.key=P.key||0;S.slot=+b.dataset.ms}T.closeMod();draw()})}
+ document.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>{const s=P.scales[+b.dataset.ms];if(s&&s.n===24){T.closeMod();toast('GAMME 24 : JOUE-LA EN EDO 24');S.edo=24;S.tab='kb';draw();return}if(s){S.lab={name:s.name,en:s.en.slice(),off:s.off.map(v=>clamp(Math.round(v),-100,100))};S.lab.en[0]=1;S.key=P.key||0;S.slot=+b.dataset.ms}T.closeMod();draw()})}
 /* clavier : appui maintenu */
 const held=new Map();
 /* grille hex : multi-touch et glissando */
 function hexAt(x,y){const el=document.elementFromPoint(x,y);const g=el&&el.closest&&el.closest('#mhex [data-h]');return g||null}
 function hexOn(g,on){const p=g&&g.querySelector('polygon');if(!p)return;if(on){p.dataset.f=p.getAttribute('fill');p.setAttribute('fill','#3df2b0')}else if(p.dataset.f)p.setAttribute('fill',p.dataset.f)}
 root.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('#mhex [data-h]');if(!g)return;e.preventDefault();T.vib&&T.vib(4);const st=+g.dataset.h;
- held.set(e.pointerId,{g,hex:1,stop:tone(hexF(st),null,null,.75)});hexOn(g,1);try{$('#mhex').setPointerCapture(e.pointerId)}catch(_){}});
+ held.set(e.pointerId,{g,hex:1,stop:tone(hexF(st),null,null,.75)});hexOn(g,1);if(S.rec)recNote(st);try{$('#mhex').setPointerCapture(e.pointerId)}catch(_){}});
 root.addEventListener('pointermove',e=>{const h=held.get(e.pointerId);if(!h||!h.hex)return;const g=hexAt(e.clientX,e.clientY);if(!g||g===h.g)return;h.stop();hexOn(h.g,0);h.g=g;hexOn(g,1);h.stop=tone(hexF(+g.dataset.h),null,null,.75)});
 root.addEventListener('pointerdown',e=>{const b=e.target.closest('.mkb [data-k]');if(!b)return;e.preventDefault();T.vib&&T.vib(5);const[d,o]=b.dataset.k.split(',').map(Number),f=degF(d,S.cmp)*Math.pow(2,o);held.set(e.pointerId,{b,stop:tone(f,null,null,.8)});b.classList.add('dn');try{b.setPointerCapture(e.pointerId)}catch(_){}});
 const up=e=>{const h=held.get(e.pointerId);if(!h)return;held.delete(e.pointerId);h.stop();if(h.hex)hexOn(h.g,0);else h.b.classList.remove('dn')};
@@ -288,6 +292,7 @@ function help(){T.openMod(`<h2>Atelier MICRO</h2><dl>
 <dt>LEÇONS</dt><dd>8 petites leçons à écouter, dans l'ordre : le cent, les battements, la quinte et la tierce pures, les harmoniques, les quarts de ton, les gammes du monde, puis comment composer avec dans le tracker.</dd>
 <dt>CLAVIER</dt><dd>GRILLE HEX : clavier isomorphe (→ ton, ↗ quinte, ↖ quarte), jouable en multi-touch et en glissant ; joue ta gamme du LABO ou un tempérament égal à 12, 17, 19, 22, 24, 31, 41 ou 53 notes. TOUCHES : la gamme du LABO sur deux octaves. Le BOURDON (en haut) tient la tonique : indispensable pour entendre les micro-intervalles. « JOUE : 12-TET » rejoue la même chose au piano, pour comparer.</dd>
 <dt>LABO</dt><dd>12 degrés, comme la vue SCALE du tracker : chacun actif ou non, décalé de −100 à +100 cents. Le cercle montre l'octave : traits gris = piano, points jaunes = rapports purs, points verts = ta gamme. « Accorder pur » cale un degré sur le rapport simple le plus proche. « Envoyer » l'écrit dans une SCALE du tracker.</dd>
+<dt>ÉCRIRE</dt><dd>Dans GRILLE HEX (MA GAMME, 12 ou 24), « ÉCRIRE DANS LA PHRASE » note chaque touche dans la phrase ouverte du tracker, à la ligne du curseur, puis descend. En 24, les quarts de ton s'écrivent C+4, Dd4… Choisis le timbre INS pour entendre l'instrument de la phrase.</dd>
 <dt>TIMBRE</dt><dd>SINUS (pur), DENT DE SCIE (battements bien audibles), ORGUE, ou un instrument du tracker.</dd>
 <dt>Limite</dt><dd>12 degrés par octave, comme le M8 : les maqams, gamelans et tempéraments historiques passent ; les gammes à 19, 24 ou 31 notes viendront plus tard.</dd></dl><div class="row"><button data-x>Fermer</button></div>`)}
 
