@@ -143,6 +143,7 @@ function scaleTo(S,N){if((S.n||12)===N)return S;if(N===24)return{name:S.name,n:2
  return{name:S.name,en:Array.from({length:12},(_,j)=>S.en[2*j]|0),off:Array.from({length:12},(_,j)=>S.off[2*j]||0)}}
 const mkScales=()=>Array.from({length:16},(_,i)=>mkScale(i));
 const scaleTrivial=S=>!S||S.en.every(x=>x)&&S.off.every(x=>!x);
+const quarterMode=()=>P.edo===24||(P.edo!==12&&P.scales&&P.scales[P.scale||0]&&P.scales[P.scale||0].n===24);
 const scN=S=>S&&S.n===24?24:12,scIdx=(n,S,k)=>{const N=scN(S);return((Math.round((n-k)*N/12))%N+N)%N};
 const inScale=(n,S,k)=>!!S.en[scIdx(n,S,k)];
 function qz(n,S,k){if(!S.en.some(x=>x))return n;const u=12/scN(S),r=Math.round((n-k)/u);for(let d=0;d<=scN(S);d++){if(S.en[((r-d)%scN(S)+scN(S))%scN(S)])return k+(r-d)*u;if(S.en[((r+d)%scN(S)+scN(S))%scN(S)])return k+(r+d)*u}return n}
@@ -720,7 +721,7 @@ const GRID={
 };
 const MAX={chain:254,phrase:254,ins:127,note:119,vol:255,val:255,sx:255,fx:FX.length-1,gv:255};
 function stepKind(k,v,d,big){
- if(k==='note'){const q=P.edo===24?.5:1;let n=clamp(v+d*(big?12:q),-1,119);if(n>=0&&q===1&&v>=0&&v%1)n=Math.round(n);const S=P.scales&&P.scales[P.scale||0],kk=P.key||0;if(!big&&n>=0&&S&&!scaleTrivial(S)&&S.en.some(x=>x))while(n>=0&&n<=119&&!inScale(n,S,kk))n+=d*q;return clamp(n,-1,119)}
+ if(k==='note'){const q=quarterMode()?.5:1;let n=clamp(v+d*(big?12:q),-1,119);if(n>=0&&q===1&&v>=0&&v%1)n=Math.round(n);const S=P.scales&&P.scales[P.scale||0],kk=P.key||0;if(!big&&n>=0&&S&&!scaleTrivial(S)&&S.en.some(x=>x))while(n>=0&&n<=119&&!inScale(n,S,kk))n+=d*q;return clamp(n,-1,119)}
  if(k==='fx'){const n=FXO.length,j=Math.max(0,FXO.indexOf(v));return FXO[((j+d*(big?4:1))%n+n)%n]}
  if(k==='sx')return(v+d*(big?12:1)+256)&255;
  return clamp(v+d*(big?16:1),0,MAX[k]);
@@ -893,7 +894,7 @@ function projRows(){return[
  {l:'TEMPO',show:()=>P.bpm+' BPM (EDIT = tap)',big:10,step:d=>{P.bpm=clamp(P.bpm+d,40,300);applyMix()},act:tapTempo,reset:()=>{P.bpm=120;applyMix()}},
  {l:'TRANSPOSE',show:()=>{const v=P.transp||0;return(v>0?'+':'')+v},big:12,step:d=>{P.transp=clamp((P.transp||0)+d,-48,48)},reset:()=>{P.transp=0}},
  {l:'SCALE',show:()=>scaleName(P.scale||0)+' '+NN[P.key||0].replace('-',''),act:()=>{V.scale.id=P.scale||0;enter('scale');render()},step:d=>{P.scale=clamp((P.scale||0)+d,0,15)},reset:()=>{P.scale=0}},
- {l:'SAISIE NOTES',show:()=>P.edo===24?'QUARTS DE TON (24)':'DEMI-TONS (12)',big:1,step:()=>{P.edo=P.edo===24?12:24}},
+ {l:'SAISIE NOTES',show:()=>P.edo===24?'QUARTS DE TON':P.edo===12?'DEMI-TONS':'AUTO ('+(quarterMode()?'QUARTS':'DEMI-TONS')+')',big:1,step:d=>{const L=[undefined,12,24],i=L.indexOf(P.edo);P.edo=L[((i<0?0:i)+Math.sign(d)+3)%3]}},
  {l:'LIVE QUANTIZE',show:()=>LQ(P.lq||0),step:d=>{P.lq=clamp((P.lq||0)+d,0,64)},reset:()=>{P.lq=0}},
  {l:'GROOVE',show:()=>hex(P.groove||0),step:d=>{P.groove=clamp((P.groove||0)+d,0,31)},reset:()=>{P.groove=0}},
  {l:'INSTRUMENTS',show:()=>P.inst.filter(x=>x).length+'/128 · POOL ▸',act:()=>{enter('pool');render()}},
@@ -1348,7 +1349,7 @@ function render(){
   const id=V.phrase.id,I=getInst(phraseIns(V.phrase.r));
   const uses=P.chains.reduce((n,c)=>n+(c?c.filter(x=>x.p===id).length:0),0);
   L=gridLines('phrase',['<span class="t">PHRASE '+hex(id)+(uses>1?'*':'')+'</span>  piste '+(V.track+1)+(MS.mute[V.track]?' MUTE':MS.solo[V.track]?' SOLO':''),'  N   V  I  FX1    FX2    FX3'],r=>r.toString(16).toUpperCase(),r=>pl&&pos.some(p=>p&&p.ph===id&&p.step===r));
-  L.push('<span class="h">INS '+hex(phraseIns(V.phrase.r))+' '+TYPEL[I.type]+' · SCL '+scaleName(P.scale||0)+' '+NN[P.key||0].replace('-','')+'</span>');
+  L.push('<span class="h">INS '+hex(phraseIns(V.phrase.r))+' '+TYPEL[I.type]+' · SCL '+scaleName(P.scale||0)+' '+NN[P.key||0].replace('-','')+(quarterMode()?' · ¼ TON':'')+'</span>');
  }else if(v==='pool'){
   V.inst.id=V.pool.r;const n=P.inst.filter(x=>x).length;
   L=gridLines('pool',['<span class="t">INSTRUMENT POOL</span>  '+n+'/128','   INSTRUMENT   VO PA DL RV'],r=>hex(r),r=>pl?play.tracks.some(tr=>tr.voice&&tr.ins===r&&tr.voice.alive(ac.currentTime)):false);
