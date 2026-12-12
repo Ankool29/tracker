@@ -418,7 +418,11 @@ async function midiInit(quiet){
 }
 function midiPick(){const n=P&&P.midi&&P.midi.out,o=midiOuts();MIDI.out=o.find(x=>x.name===n)||(n?null:o[0]||null)}
 const midiTS=t=>performance.now()+Math.max(0,(t-(ac?ac.currentTime:0))*1000);
-function midiSend(d,t){const o=MIDI.out;if(!o)return;try{o.send(d,t==null?undefined:midiTS(t))}catch(e){}}
+/* file d'attente : chaque message part ~20 ms avant son heure, avec horodatage (évite les notes en avance si l'horodatage est ignoré) */
+const MQ=[];let mqT=0;
+function midiRaw(d,t){const o=MIDI.out;if(!o)return;try{o.send(d,t==null?undefined:midiTS(t))}catch(e){}}
+function midiFlush(all){const now=ac?ac.currentTime:0;let i=0;while(i<MQ.length){if(all||MQ[i].t-now<.02){const m=MQ.splice(i,1)[0];midiRaw(m.d,all?null:m.t)}else i++}if(!MQ.length&&mqT){clearInterval(mqT);mqT=0}}
+function midiSend(d,t){if(!MIDI.out)return;if(t==null||!ac||t-ac.currentTime<.02){midiRaw(d,t);return}let i=MQ.length;while(i>0&&MQ[i-1].t>t)i--;MQ.splice(i,0,{d,t});if(!mqT)mqT=setInterval(()=>midiFlush(false),4)}
 const MPROG={};
 class MidiVoice{
  constructor(I,n,vel,t,tr){this.I=I;this.tr=tr;this.t0=t;this.rel=false;this.endT=0;this.ch=(I.mch||0)&15;this.bend=MBR[I.mbr||0]||0;
@@ -426,7 +430,7 @@ class MidiVoice{
   for(const[c,v]of[[I.mca,I.mva],[I.mcb,I.mvb],[I.mcc,I.mvc],[I.mcd,I.mvd]])if(c!==0xFF&&c!=null&&v!==0xFF&&v!=null)midiSend([0xB0+this.ch,c&127,v&127],t);
   this.note=null;this.vel=clamp(Math.round(vel/2),1,127);this.go(n,t,true)}
  key(n){return clamp(Math.round(n+12),0,127)} /* note 57 du tracker = A4 = MIDI 69 */
- go(n,t,first){const k=this.key(n),fr=n+12-k;
+ go(n,t,first){let k=this.key(n);if(!first&&this.note!=null){const dv=n+12-this.note;if(this.bend?Math.abs(dv)<=this.bend:Math.abs(dv)<.6)k=this.note}const fr=n+12-k;
   if(this.bend){const b=clamp(Math.round(8192+fr/this.bend*8192),0,16383);if(b!==this.pb||first){this.pb=b;midiSend([0xE0+this.ch,b&127,b>>7],t)}}
   if(k!==this.note){if(this.note!=null)midiSend([0x80+this.ch,this.note,0],t);this.note=k;midiSend([0x90+this.ch,k,this.vel],t)}}
  setPitch(n,t){if(this.rel)return;this.go(n,t,false)}
@@ -532,7 +536,7 @@ function startPlay(mode){
  play={mode,nextT:ac.currentTime+.05,tick:0,tracks};
  if(P.midi&&P.midi.clk&&MIDI.out)midiSend([0xFA],play.nextT);
 }
-function stopPlay(){if(!play)return;const t=ac.currentTime;play.tracks.forEach(tr=>tr.voice&&tr.voice.release(t,true));play=null;evq.length=0;pos.fill(null);if(MIDI.out){if(P.midi&&P.midi.clk)midiSend([0xFC],t);const used=new Set(P.inst.filter(I=>I&&I.type==='MID').map(I=>(I.mch||0)&15));used.forEach(c=>{midiSend([0xB0+c,123,0],t);midiSend([0xE0+c,0,64],t)})}}
+function stopPlay(){if(!play)return;const t=ac.currentTime;play.tracks.forEach(tr=>tr.voice&&tr.voice.release(t,true));play=null;evq.length=0;pos.fill(null);if(MIDI.out){midiFlush(true);if(P.midi&&P.midi.clk)midiSend([0xFC],t);const used=new Set(P.inst.filter(I=>I&&I.type==='MID').map(I=>(I.mch||0)&15));used.forEach(c=>{midiSend([0xB0+c,123,0],t);midiSend([0xE0+c,0,64],t)})}}
 function sched(){if(window.ORCA)ORCA.sched();if(!play)return;if(play.nextT<ac.currentTime-.2)play.nextT=ac.currentTime+.02;while(play&&play.nextT<ac.currentTime+.12){doTick(play.nextT);if(play){play.nextT+=tickDur();play.tick++}}}
 /* ---------- live mode ---------- */
 const LQ=v=>v?hex(v)+' = '+v+' pas':'FIN DE CHAÎNE';
