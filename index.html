@@ -111,7 +111,7 @@ const FXO=FX.map((_,i)=>i).slice(1).sort((a,b)=>FX[a]<FX[b]?-1:1);
 const FXD={MFX:'Envoi vers le MOD FX (chorus, flanger, phaser)',SLI:'Joue la slice XX du sample (instrument SAMPLER)',SCA:'Gamme de la piste : X tonalité (0 = C … B), Y gamme 0-F',SCG:'Gamme globale : X tonalité, Y gamme 0-F (pour tout le morceau)',ARP:'Arpège : note, +X, +Y demi-tons',CHA:'Chance : X pour la note, Y pour les effets à droite (0 jamais, F toujours). Table : tout à gauche (00-FF)',CUT:'Cutoff du filtre (Plaits : timbre, Rings : brightness)',DEL:'Retarde la ligne de XX tics',DLY:'Envoi vers le delay',FIN:'Accord fin, −1 à +1 demi-ton',GRV:'Groove XX pour la piste',HOP:'Phrase : va à la ligne Y de la phrase suivante (FF arrête la piste). Table : saute à Y, X fois (X=0 toujours)',INS:'Change d’instrument',KIL:'Coupe la note après XX tics',OFF:'Relâche la note après XX tics',PAN:'Panoramique (80 = centre)',PBN:'Pitch bend continu (00-7F monte, 80-FF descend)',PIT:'Décalage en demi-tons (signé)',PSL:'Glissé de hauteur en XX tics',PVB:'Vibrato : X vitesse, Y profondeur',RES:'Résonance (Plaits : morph, Rings : damping)',RET:'Retrig : Y tics, rampe de volume X (1-7 baisse, 8-F monte) ; Y=0 : un retrig après X tics',RVB:'Envoi vers la reverb',STA:'Départ du sample',TBL:'Table XX pour l’instrument',TIC:'Vitesse de la table : 01-FB tics par ligne, 00 une ligne par note, FC octave → ligne, FD vélocité → ligne, FE note → ligne (HOP pour limiter), FF 200 Hz',TPO:'Tempo (hex)',TSP:'Transposition globale (signée)',VOL:'Volume'};
 const SH=['SIN','TRI','SAW','SQR','PUL25','NOISE','PUL12','PUL75','NOI PITCH','WT BELL','WT ORGAN','WT FORMANT','WT CHIP','WT FOLD','WT SYNC','WT VOX'],FT=['OFF','LP','HP','BP'],LD=['OFF','PIT','CUT','VOL'];
 const RAT=[0.5,1,2,3,4,5,6,7,8,9,10,11,12];
-const TYPES=['WAV','FM','FM4','HYP','BRD','SMP','PLT','RNG','SVX'],TYPEL={WAV:'WAVSYNTH',FM:'FMSYNTH 2-OP',FM4:'FMSYNTH 4-OP',HYP:'HYPERSYNTH',BRD:'MACROSYNTH',SMP:'SAMPLER',PLT:'PLAITS',RNG:'RINGS',SVX:'SUNVOX'};
+const TYPES=['WAV','FM','FM4','HYP','BRD','SMP','PLT','RNG','SVX','MID'],TYPEL={MID:'MIDI OUT',WAV:'WAVSYNTH',FM:'FMSYNTH 2-OP',FM4:'FMSYNTH 4-OP',HYP:'HYPERSYNTH',BRD:'MACROSYNTH',SMP:'SAMPLER',PLT:'PLAITS',RNG:'RINGS',SVX:'SUNVOX'};
 const BNAMES=['CSAW','MORPH','SAW SQUARE','SINE TRI','BUZZ','SQUARE SUB','SAW SUB','SQUARE SYNC','SAW SYNC','TRIPLE SAW','TRIPLE SQR','TRIPLE TRI','TRIPLE SINE','TRIPLE RING','SAW SWARM','SAW COMB','TOY','DIGI LPF','DIGI PKF','DIGI BPF','DIGI HPF','VOSIM','VOWEL','VOWEL FOF','HARMONICS','FM','FEEDBACK FM','CHAOTIC FM','PLUCKED','BOWED','BLOWN','FLUTED','STRUCK BELL','STRUCK DRUM','KICK','CYMBAL','SNARE','WAVETABLES','WAVE MAP','WAVE LINE','WAVE PARA','FILT NOISE','TWIN PEAKS','CLOCKED NOI','GRANULAR','PARTICLE','DIGI MOD'],BBITS=[2,3,4,6,8,12,16],BSRD=[1,2,3,4,6,8,12,16];
 const HCH=[['MAJEUR',[0,4,7]],['MINEUR',[0,3,7]],['MAJ7',[0,4,7,11]],['MIN7',[0,3,7,10]],['7',[0,4,7,10]],['SUS2',[0,2,7]],['SUS4',[0,5,7]],['QUINTE',[0,7,12]],['OCTAVES',[0,12,24]],['MAJ9',[0,4,7,11,14]],['MIN9',[0,3,7,10,14]],['ADD9',[0,4,7,14]],['DIM',[0,3,6]],['AUG',[0,4,8]],['6TE',[0,4,7,9]],['QUARTES',[0,5,10,15]],['CLUSTER',[0,1,2,3]],['11E',[0,4,7,10,14,17]],['UNISSON',[0]]];
 const FR4=[.25,.5,1,1.5,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],ALG4=[['1>2>3>4',[[1,2],[2,3],[3,4]],[4]],['(1+2)>3>4',[[1,3],[2,3],[3,4]],[4]],['(1+2>3)>4',[[2,3],[1,4],[3,4]],[4]],['(1>2+3)>4',[[1,2],[2,4],[3,4]],[4]],['1>2 + 3>4',[[1,2],[3,4]],[2,4]],['1>(2,3,4)',[[1,2],[1,3],[1,4]],[2,3,4]],['1>2 + 3 + 4',[[1,2]],[2,3,4]],['1+2+3+4',[],[1,2,3,4]]],OPW=['SIN','TRI','SAW','SQR'];
@@ -127,7 +127,7 @@ const mkChain=()=>Array.from({length:16},()=>({p:null,t:0}));
 const mkTable=()=>Array.from({length:16},()=>({t:0,v:null,f:[0,0,0,0,0,0]}));
 const mkMod=()=>({type:0,dest:'vol',amt:0xFF,a:0,h:0,d:0x20,s:0x80,r:0x10,pk:0x20,bd:0x10,osc:0,lt:1,f:0x40,src:0,ts:0,lv:0,hv:0xFF});
 const mkMods=()=>[mkMod(),mkMod(),mkMod(),mkMod()];
-const mkInst=(type='WAV')=>({type,shape:2,vol:0xC0,pan:0x80,fine:0x80,trn:1,filt:1,cut:0xFF,res:0x10,atk:0,dec:0x30,sus:0x80,rel:0x18,env:0,lfoD:0,lfoR:0x30,lfoA:0,dly:0,rvb:0,tic:1,svs:0,svo:4,svc:{},cr:1,mr:2,idx:0x40,mdec:0x40,smp:0,st:0,rev:0,loop:0,eng:8,harm:0x80,timb:0x80,morph:0x80,pdec:0x80,lpg:0x80,efm:0x80,etim:0x80,emor:0x80,paux:0,pgate:0,poly:1,rmod:0,rpoly:0,str:0x60,bri:0x96,damp:0x96,rpos:0x50,rfx:0,tsp:1,cho:0,eql:0x80,eqm:0x80,eqf:0x80,eqh:0x80,wsize:0,wmult:0,wwarp:0,wmir:0,bshape:0,btim:0x80,bcol:0x80,bbit:6,bsr:0,hch:0,hsh:0,hsw:0x40,hwi:0x80,hsub:0,alg:0,f1w:0,f1r:2,f1l:0x80,f1d:0x60,f2w:0,f2r:2,f2l:0x80,f2d:0x60,f3w:0,f3r:2,f3l:0x80,f3d:0x60,f4w:0,f4r:2,f4l:0xFF,f4d:0xFF,mods:mkMods()});
+const mkInst=(type='WAV')=>({type,shape:2,vol:0xC0,pan:0x80,fine:0x80,trn:1,filt:1,cut:0xFF,res:0x10,atk:0,dec:0x30,sus:0x80,rel:0x18,env:0,lfoD:0,lfoR:0x30,lfoA:0,dly:0,rvb:0,tic:1,svs:0,svo:4,svc:{},cr:1,mr:2,idx:0x40,mdec:0x40,smp:0,st:0,rev:0,loop:0,eng:8,harm:0x80,timb:0x80,morph:0x80,pdec:0x80,lpg:0x80,efm:0x80,etim:0x80,emor:0x80,paux:0,pgate:0,poly:1,rmod:0,rpoly:0,str:0x60,bri:0x96,damp:0x96,rpos:0x50,rfx:0,tsp:1,cho:0,eql:0x80,eqm:0x80,eqf:0x80,eqh:0x80,wsize:0,wmult:0,wwarp:0,wmir:0,mch:0,mpg:0xFF,mbr:0,mca:0xFF,mva:0xFF,mcb:0xFF,mvb:0xFF,mcc:0xFF,mvc:0xFF,mcd:0xFF,mvd:0xFF,bshape:0,btim:0x80,bcol:0x80,bbit:6,bsr:0,hch:0,hsh:0,hsw:0x40,hwi:0x80,hsub:0,alg:0,f1w:0,f1r:2,f1l:0x80,f1d:0x60,f2w:0,f2r:2,f2l:0x80,f2d:0x60,f3w:0,f3r:2,f3l:0x80,f3d:0x60,f4w:0,f4r:2,f4l:0xFF,f4d:0xFF,mods:mkMods()});
 const DEF=mkInst();
 const eqDb=v=>(v-128)/127*15,eqFmt=v=>{const d=eqDb(v);return hex(v)+' '+(d>=0?'+':'')+d.toFixed(1)+' dB'},eqHz=v=>Math.round(200*Math.pow(2,(v/255)*5.6)),eqHzTxt=v=>{const h=eqHz(v);return h>=1000?(h/1000).toFixed(1)+' kHz':h+' Hz'};
 const hasEQ=I=>I.eql!==0x80&&I.eql!=null||I.eqm!==0x80&&I.eqm!=null||I.eqh!==0x80&&I.eqh!=null;
@@ -156,7 +156,7 @@ const LOSC=['TRI','SIN','RAMP DN','RAMP UP','EXP DN','EXP UP','SQR DN','SQR UP',
 const LTRG=['FREE','RETRIG','HOLD','ONCE'],TSRC=['NOTE','VÉLOCITÉ','VÉL TAKEOVER'];
 const DSTL={vol:'VOLUME',pit:'PITCH',fin:'FINE',cut:'CUTOFF',res:'RÉSONANCE',harm:'HARMONICS',timb:'TIMBRE',morph:'MORPH',str:'STRUCTURE',bri:'BRIGHTNESS',damp:'DAMPING',rpos:'POSITION',pan:'PANORAMIQ',cho:'ENVOI MFX',dly:'ENVOI DLY',rvb:'ENVOI RVB',btim:'TIMBRE',bcol:'COLOR',wsize:'SIZE',wmult:'MULT',wwarp:'WARP',wmir:'MIRROR',mamt:'MOD AMT',mrate:'MOD RATE',mboth:'MOD BOTH'};
 const MMOD={mamt:1,mrate:1,mboth:1},MRNG={pit:24,fin:1,pan:128};
-function dstList(I){const t=I.type,b=t==='PLT'?['harm','timb','morph']:t==='RNG'?['str','bri','damp','rpos']:t==='SVX'?[]:t==='BRD'?['cut','res','btim','bcol']:t==='WAV'?['cut','res','wsize','wmult','wwarp','wmir']:['cut','res'];return['vol','pit','fin'].concat(b,['pan','cho','dly','rvb','mamt','mrate','mboth'])}
+function dstList(I){const t=I.type,b=t==='PLT'?['harm','timb','morph']:t==='RNG'?['str','bri','damp','rpos']:t==='SVX'?[]:t==='MID'?['cut','res']:t==='BRD'?['cut','res','btim','bcol']:t==='WAV'?['cut','res','wsize','wmult','wwarp','wmir']:['cut','res'];return['vol','pit','fin'].concat(b,['pan','cho','dly','rvb','mamt','mrate','mboth'])}
 
 const newProject=()=>({v:1,bpm:120,song:Array.from({length:256},()=>Array(8).fill(null)),chains:Array(255).fill(null),phrases:Array(255).fill(null),inst:Array(128).fill(null),tables:Array(128).fill(null),mix:{t:Array(8).fill(0xE0),m:0xD0,dt:0x0C,df:0x60,rs:0x90,rd:0x80,dv:0xC0,rv:0x99,dj:0x80,djr:0,lim:0x40,lm:1,cv:0xC0,ct:0,cr:0x30,cd:0x80,cf:0x30,cw:0xC0,cdl:0,crv:0,dw:0,dlp:0xC0,drv:0,el:0x80,em:0x80,ef:0x80,eh:0x80},v:2,transp:0,groove:0,grooves:mkGrooves(),scales:mkScales(),key:0,scale:0});
 function mkGrooves(){const g=Array.from({length:32},()=>Array(16).fill(null));g[0][0]=6;g[0][1]=6;g[1][0]=7;g[1][1]=5;g[2][0]=8;g[2][1]=4;g[3][0]=3;return g}
@@ -276,7 +276,7 @@ function applyMix(){if(!ac)return;const t=ac.currentTime,M=P.mix;M.t.forEach((v,
  const lm=M.lm==null?1:M.lm;
  if(lm===1&&M.lim){comp.threshold.setTargetAtTime(-M.lim/255*30,t,.02);comp.ratio.value=20}else{comp.threshold.setTargetAtTime(0,t,.02);comp.ratio.value=1}
  lpre.gain.setTargetAtTime(lm>=2?Math.pow(10,M.lim/255*24/20):1,t,.02);if(lsh._m!==lm){lsh.curve=lm>=2?limCurve(lm):null;lsh._m=lm}}
-function initAudio(){
+function initAudio(){if(P&&P.midi&&P.midi.out&&!MIDI.acc)midiInit(true);
  if(ac){if(ac.state!=='running')ac.resume();return}
  try{const AC=window.AudioContext||window.webkitAudioContext;try{ac=new AC({latencyHint:'interactive',sampleRate:48000})}catch(e2){ac=new AC({latencyHint:'interactive'})}}catch(e){toast('AUDIO INDISPONIBLE');return}
  master=ac.createGain();comp=ac.createDynamicsCompressor();comp.threshold.value=-8;comp.ratio.value=6;comp.attack.value=.003;comp.release.value=.15;
@@ -408,7 +408,33 @@ class SvxVoice{
 }
 function svCtlNow(I,c,v){const m=svEnsure(I.svs);if(m>=0&&ac)svSend([{t:ac.currentTime,tr:15,note:0,vel:0,mod:m+1,ctl:(c+1)<<8,val:v}])}
 function pickSvx(){initAudio();svLoad();$('#fsvx').click()}
-const mkVoice=(I,n,vel,t,tr,o)=>I.type==='SVX'?new SvxVoice(I,n,vel,t,tr):isMI(I)?new MIVoice(I,n,vel,t,tr):new Voice(I,n,vel,t,tr,o);
+const mkVoice=(I,n,vel,t,tr,o)=>I.type==='MID'?new MidiVoice(I,n,vel,t,tr):I.type==='SVX'?new SvxVoice(I,n,vel,t,tr):isMI(I)?new MIVoice(I,n,vel,t,tr):new Voice(I,n,vel,t,tr,o);
+/* ---------- MIDI OUT ---------- */
+const MIDI={acc:null,out:null,err:''},MBR=[0,1,2,12,24,48];
+const midiOuts=()=>MIDI.acc?[...MIDI.acc.outputs.values()]:[];
+async function midiInit(quiet){
+ if(MIDI.acc)return true;if(!navigator.requestMIDIAccess){MIDI.err='MIDI non géré par ce navigateur';if(!quiet)toast('MIDI NON GÉRÉ');return false}
+ try{MIDI.acc=await navigator.requestMIDIAccess();MIDI.acc.onstatechange=()=>{midiPick();render()};midiPick();return true}catch(e){MIDI.err='accès refusé';if(!quiet)toast('ACCÈS MIDI REFUSÉ');return false}
+}
+function midiPick(){const n=P&&P.midi&&P.midi.out,o=midiOuts();MIDI.out=o.find(x=>x.name===n)||(n?null:o[0]||null)}
+const midiTS=t=>performance.now()+Math.max(0,(t-(ac?ac.currentTime:0))*1000);
+function midiSend(d,t){const o=MIDI.out;if(!o)return;try{o.send(d,t==null?undefined:midiTS(t))}catch(e){}}
+const MPROG={};
+class MidiVoice{
+ constructor(I,n,vel,t,tr){this.I=I;this.tr=tr;this.t0=t;this.rel=false;this.endT=0;this.ch=(I.mch||0)&15;this.bend=MBR[I.mbr||0]||0;
+  if(I.mpg!==0xFF&&I.mpg!=null&&MPROG[this.ch]!==I.mpg){MPROG[this.ch]=I.mpg;midiSend([0xC0+this.ch,I.mpg&127],t)}
+  for(const[c,v]of[[I.mca,I.mva],[I.mcb,I.mvb],[I.mcc,I.mvc],[I.mcd,I.mvd]])if(c!==0xFF&&c!=null&&v!==0xFF&&v!=null)midiSend([0xB0+this.ch,c&127,v&127],t);
+  this.note=null;this.vel=clamp(Math.round(vel/2),1,127);this.go(n,t,true)}
+ key(n){return clamp(Math.round(n+12),0,127)} /* note 57 du tracker = A4 = MIDI 69 */
+ go(n,t,first){const k=this.key(n),fr=n+12-k;
+  if(this.bend){const b=clamp(Math.round(8192+fr/this.bend*8192),0,16383);if(b!==this.pb||first){this.pb=b;midiSend([0xE0+this.ch,b&127,b>>7],t)}}
+  if(k!==this.note){if(this.note!=null)midiSend([0x80+this.ch,this.note,0],t);this.note=k;midiSend([0x90+this.ch,k,this.vel],t)}}
+ setPitch(n,t){if(this.rel)return;this.go(n,t,false)}
+ release(t){if(this.rel)return;this.rel=true;if(this.note!=null)midiSend([0x80+this.ch,this.note,0],t);this.endT=t+.01}
+ alive(t){return !this.rel||t<this.endT}
+ cc(c,v,t){midiSend([0xB0+this.ch,c,clamp(Math.round(v/2),0,127)],t)}
+ setVol(v,t){this.cc(7,v,t)} setCut(v,t){this.cc(74,v,t)} setRes(v,t){this.cc(71,v,t)} setPan(v,t){this.cc(10,v,t)} setDly(v,t){this.cc(94,v,t)} setRvb(v,t){this.cc(91,v,t)} setCho(v,t){this.cc(93,v,t)}
+}
 class Voice{
  constructor(I,n,vel,t,tr,o){
   o=o||{};this.I=I;this.t0=t;this.endT=0;this.pv={};
@@ -504,8 +530,9 @@ function startPlay(mode){
  if(mode==='song'){const r=V.song.r;tracks.forEach((tr,i)=>{tr.row=r;tr.on=P.song[r][i]!=null})}
  else{const tr=tracks[V.track];tr.on=true;tr.ch=V.chain.id;tr.ph=V.phrase.id}
  play={mode,nextT:ac.currentTime+.05,tick:0,tracks};
+ if(P.midi&&P.midi.clk&&MIDI.out)midiSend([0xFA],play.nextT);
 }
-function stopPlay(){if(!play)return;const t=ac.currentTime;play.tracks.forEach(tr=>tr.voice&&tr.voice.release(t,true));play=null;evq.length=0;pos.fill(null)}
+function stopPlay(){if(!play)return;const t=ac.currentTime;play.tracks.forEach(tr=>tr.voice&&tr.voice.release(t,true));play=null;evq.length=0;pos.fill(null);if(MIDI.out){if(P.midi&&P.midi.clk)midiSend([0xFC],t);const used=new Set(P.inst.filter(I=>I&&I.type==='MID').map(I=>(I.mch||0)&15));used.forEach(c=>{midiSend([0xB0+c,123,0],t);midiSend([0xE0+c,0,64],t)})}}
 function sched(){if(window.ORCA)ORCA.sched();if(!play)return;if(play.nextT<ac.currentTime-.2)play.nextT=ac.currentTime+.02;while(play&&play.nextT<ac.currentTime+.12){doTick(play.nextT);if(play){play.nextT+=tickDur();play.tick++}}}
 /* ---------- live mode ---------- */
 const LQ=v=>v?hex(v)+' = '+v+' pas':'FIN DE CHAÎNE';
@@ -523,6 +550,7 @@ function liveStop(i){if(!isPlaying()||play.mode!=='song')return;const tr=play.tr
  if(tr.on){tr.cue={stop:true};toast('ARRÊT PISTE '+(i+1)+' EN ATTENTE');return}
  stopPlay();toast('TOUT ARRÊTÉ')}
 function doTick(t){
+ if(P.midi&&P.midi.clk&&MIDI.out)midiSend([0xF8],t);
  if(play.mode==='song')liveCues(t);
  if(play.mode==='prev'){const tr=play.tracks[play.pt];if(play.tick===0)trigger(tr,play.pt,tr.last,t);else{tr.k++;tickTrack(tr,play.pt,t)}if(play.tick===play.relTick&&tr.voice)tr.voice.release(t);if(play.tick>play.relTick+4)play=null;return}
  play.tracks.forEach((tr,i)=>{
@@ -731,7 +759,7 @@ function firstFree(k){const n=k==='ins'?128:255;for(let id=0;id<n;id++)if(!used(
 const isGrid=()=>!!GRID[V.view];
 /* ---------- instrument pool ---------- */
 const POOLK=[null,'vol','pan','dly','rvb'];let instClip=null;
-function instDesc(I){if(!I)return'-- vide --';const t=I.type;let d=t==='SMP'?(SAMPLES[I.smp]?SAMPLES[I.smp].name:'SAMPLER'):t==='PLT'?'PLT '+(PENG[I.eng]||''):t==='RNG'?'RNG '+(RMOD[I.rmod]||''):t==='SVX'?'SVX '+((SVX[I.svs]||{}).name||''):t==='BRD'?'BRD '+(BNAMES[I.bshape]||''):t==='HYP'?'HYP '+((HCH[I.hch]||HCH[0])[0]):t==='FM4'?'FM4 '+ALG4[I.alg||0][0]:t==='WAV'?'WAV '+SH[I.shape]:TYPEL[t];return d.toUpperCase().slice(0,12)}
+function instDesc(I){if(!I)return'-- vide --';const t=I.type;let d=t==='SMP'?(SAMPLES[I.smp]?SAMPLES[I.smp].name:'SAMPLER'):t==='PLT'?'PLT '+(PENG[I.eng]||''):t==='RNG'?'RNG '+(RMOD[I.rmod]||''):t==='SVX'?'SVX '+((SVX[I.svs]||{}).name||''):t==='BRD'?'BRD '+(BNAMES[I.bshape]||''):t==='HYP'?'HYP '+((HCH[I.hch]||HCH[0])[0]):t==='FM4'?'FM4 '+ALG4[I.alg||0][0]:t==='WAV'?'WAV '+SH[I.shape]:t==='MID'?'MIDI CANAL '+(((I.mch||0)&15)+1):TYPEL[t];return d.toUpperCase().slice(0,12)}
 function swapInst(a,b){
  if(a===b||a<0||b<0||a>127||b>127)return false;
  const sw=x=>x===a?b:x===b?a:x,iFx=FX.indexOf('INS'),tFx=FX.indexOf('TBL');
@@ -813,10 +841,12 @@ const SPEC={
  FM:[P_('cr','RATIO CAR',12,v=>'x'+RAT[v],1),P_('mr','RATIO MOD',12,v=>'x'+RAT[v],1),P_('idx','INDEX FM'),P_('mdec','DECAY MOD')],
  PLT:[P_('eng','MOTEUR',23,v=>PENG[v],1),P_('harm','HARMONICS'),P_('timb','TIMBRE'),P_('morph','MORPH'),P_('pdec','DECAY'),P_('lpg','LPG COULEUR'),P_('efm','ENV>FREQ'),P_('etim','ENV>TIMBRE'),P_('emor','ENV>MORPH'),P_('paux','SORTIE AUX'),P_('pgate','MODE',1,v=>v?'GATE':'TRIG',1),P_('poly','POLYPHONIE',4,null,1)],
  RNG:[P_('rmod','MODELE',6,v=>RMOD[v],1),P_('rpoly','POLYPHONIE',2,v=>[1,2,4][v],1),P_('str','STRUCTURE'),P_('bri','BRIGHTNESS'),P_('damp','DAMPING'),P_('rpos','POSITION'),P_('rfx','FX STR SYNTH',5,v=>RFX[v],1)],
+ MID:[{k:'_mport',l:'PORT',show:()=>MIDI.out?MIDI.out.name.slice(0,16):MIDI.acc?'AUCUN':'EDIT ▸ CONNECTER',act:()=>midiInit().then(()=>render()),step:d=>{const o=midiOuts();if(!o.length)return;const i=o.indexOf(MIDI.out);MIDI.out=o[((i+Math.sign(d))%o.length+o.length)%o.length];P.midi=P.midi||{};P.midi.out=MIDI.out.name}},P_('mch','CANAL',15,v=>String(v+1),1),P_('mpg','PROGRAMME',255,v=>v===0xFF?'--':hex(v),16),P_('mbr','BEND RANGE',5,v=>v?'±'+MBR[v]+' (micro)':'OFF',1)].concat(...['a','b','c','d'].map(x=>[P_('mc'+x,'CC '+x.toUpperCase()+' NUMÉRO',255,v=>v===0xFF?'--':String(v),16),P_('mv'+x,'CC '+x.toUpperCase()+' VALEUR',255,v=>v===0xFF?'--':hex(v),16)])),
  SVX:[P_('svs','SYNTH',99,v=>{const S=SVX[v];return S?(S.name.slice(0,13)+(S.bad?' ✗':'')):'?'},1),P_('svo','OCTAVE',8,v=>{const o=v-4;return(o>0?'+':'')+o},1)],
  SMP:[P_('smp','SAMPLE',99,v=>{const S=SAMPLES[v];return S?S.name.slice(0,12):'?'},1),P_('st','DÉPART'),P_('rev','INVERSÉ',1,v=>v?'OUI':'NON',1),P_('loop','BOUCLE',1,v=>v?'OUI':'NON',1),P_('trn','SUIT NOTE',1,v=>v?'OUI':'NON',1),P_('sli','SLICES',1,v=>v?'FICHIER (C-4 = 00)':'OFF',1)]
 };
 const COMMON_MI=[P_('vol','VOLUME'),P_('pan','PANORAMIQ'),P_('fine','ACCORD FIN'),P_('cho','ENVOI MFX'),P_('dly','ENVOI DLY'),P_('rvb','ENVOI RVB'),P_('eql','EQ BAS',255,eqFmt),P_('eqm','EQ MÉDIUM',255,eqFmt),P_('eqf','EQ FRÉQ MÉD',255,v=>hex(v)+' '+eqHzTxt(v)),P_('eqh','EQ AIGU',255,eqFmt),P_('tsp','TRANSP.',1,v=>v?'ON':'OFF',1),P_('tic','TABLE TICS',255,ticFmt,16)];
+const COMMON_MID=[P_('tsp','TRANSP.',1,v=>v?'ON':'OFF',1),P_('tic','TABLE TICS',255,ticFmt,16)];
 const COMMON=[P_('vol','VOLUME'),P_('pan','PANORAMIQ'),P_('fine','ACCORD FIN'),P_('filt','FILTRE',3,v=>FT[v],1),P_('cut','CUTOFF'),P_('res','RÉSONANCE'),P_('atk','ATTAQUE'),P_('dec','DECAY'),P_('sus','SUSTAIN'),P_('rel','RELEASE'),P_('env','ENV>CUTOFF'),P_('lfoD','LFO CIBLE',3,v=>LD[v],1),P_('lfoR','LFO VITESSE'),P_('lfoA','LFO DOSE'),P_('cho','ENVOI MFX'),P_('dly','ENVOI DLY'),P_('rvb','ENVOI RVB'),P_('eql','EQ BAS',255,eqFmt),P_('eqm','EQ MÉDIUM',255,eqFmt),P_('eqf','EQ FRÉQ MÉD',255,v=>hex(v)+' '+eqHzTxt(v)),P_('eqh','EQ AIGU',255,eqFmt),P_('tsp','TRANSP.',1,v=>v?'ON':'OFF',1),P_('tic','TABLE TICS',255,ticFmt,16)];
 function instRows(){
  const id=V.inst.id,I=P.inst[id]||DEF,ed=()=>P.inst[id]||(P.inst[id]=mkInst());
@@ -824,7 +854,7 @@ function instRows(){
   {l:'TYPE',show:()=>TYPEL[I.type],step:d=>{const J=ed();J.type=TYPES[(TYPES.indexOf(J.type)+Math.sign(d)+TYPES.length)%TYPES.length]}}];
  if(I.type==='SMP'){rows.push({l:'CHARGER WAV',show:()=>'EDIT ▸',act:pickSample});rows.push({l:'ÉDITER / REC',show:()=>'EDIT ▸',act:()=>{seOpen(I.smp);enter('sedit')}})}
  if(I.type==='SVX'){if(!svState)svLoad();rows.push({l:'CHARGER SYNTH',show:()=>'.sunsynth ▸',act:pickSvx});if(svState===1)rows.push({l:'MOTEUR',show:()=>'chargement…'});if(svState===-1)rows.push({l:'MOTEUR',show:()=>'app installée'})}
- for(const p of SPEC[I.type].concat(isMI(I)||I.type==='SVX'?COMMON_MI:COMMON)){const max=p.k==='smp'?SAMPLES.length-1:p.k==='svs'?SVX.length-1:(p.max||255);
+ for(const p of SPEC[I.type].concat(I.type==='MID'?COMMON_MID:isMI(I)||I.type==='SVX'?COMMON_MI:COMMON)){if(!p.k||p.k[0]==='_'){rows.push(Object.assign({},p));continue}const max=p.k==='smp'?SAMPLES.length-1:p.k==='svs'?SVX.length-1:(p.max||255);
   rows.push({k:p.k,max,l:p.l,show:()=>p.fmt?p.fmt(I[p.k]):hex(I[p.k]),bar:!p.fmt&&max===255?I[p.k]:null,big:p.big,step:d=>{const J=ed();const old=J[p.k];J[p.k]=clamp(J[p.k]+d,p.k==='poly'?1:0,max);if(p.k==='svs'&&old!==J[p.k])J.svc={}},reset:()=>{const J=ed();J[p.k]=mkInst(J.type)[p.k]}})}
  if(I.type==='SVX'&&svState===2){const m=svEnsure(I.svs),S=SVX[I.svs];if(m>=0&&S.ctls)S.ctls.forEach((c,ci)=>{const cur=()=>{const o=(P.inst[id]||I).svc||{};return o[ci]!=null?o[ci]:c.def};
   rows.push({k:'_c'+ci,l:c.name.slice(0,15).toUpperCase(),show:()=>hex(Math.min(255,Math.round(cur()/128))),bar:Math.min(255,Math.round(cur()/128)),step:d=>{const J=ed();J.svc=J.svc||{};const v=clamp(cur()+d*128,0,32768);J.svc[ci]=v;svCtlNow(J,ci,v)},reset:()=>{const J=ed();if(J.svc)delete J.svc[ci];svCtlNow(J,ci,c.def)}})})}
@@ -894,6 +924,8 @@ function projRows(){return[
  {l:'TEMPO',show:()=>P.bpm+' BPM (EDIT = tap)',big:10,step:d=>{P.bpm=clamp(P.bpm+d,40,300);applyMix()},act:tapTempo,reset:()=>{P.bpm=120;applyMix()}},
  {l:'TRANSPOSE',show:()=>{const v=P.transp||0;return(v>0?'+':'')+v},big:12,step:d=>{P.transp=clamp((P.transp||0)+d,-48,48)},reset:()=>{P.transp=0}},
  {l:'SCALE',show:()=>scaleName(P.scale||0)+' '+NN[P.key||0].replace('-',''),act:()=>{V.scale.id=P.scale||0;enter('scale');render()},step:d=>{P.scale=clamp((P.scale||0)+d,0,15)},reset:()=>{P.scale=0}},
+ {l:'MIDI SORTIE',show:()=>MIDI.out?MIDI.out.name.slice(0,16):MIDI.acc?(midiOuts().length?'AUCUNE':'AUCUN APPAREIL'):'EDIT ▸ CONNECTER',act:()=>midiInit().then(()=>{toast(MIDI.out?'MIDI : '+MIDI.out.name:'AUCUN APPAREIL MIDI');render()}),step:d=>{const o=midiOuts();if(!o.length)return;const i=o.indexOf(MIDI.out);MIDI.out=o[((i+Math.sign(d))%o.length+o.length)%o.length];P.midi=P.midi||{};P.midi.out=MIDI.out.name}},
+ {l:'HORLOGE MIDI',show:()=>P.midi&&P.midi.clk?'ENVOYÉE':'OFF',big:1,step:()=>{P.midi=P.midi||{};P.midi.clk=P.midi.clk?0:1}},
  {l:'SAISIE NOTES',show:()=>P.edo===24?'QUARTS DE TON':P.edo===12?'DEMI-TONS':'AUTO ('+(quarterMode()?'QUARTS':'DEMI-TONS')+')',big:1,step:d=>{const L=[undefined,12,24],i=L.indexOf(P.edo);P.edo=L[((i<0?0:i)+Math.sign(d)+3)%3]}},
  {l:'LIVE QUANTIZE',show:()=>LQ(P.lq||0),step:d=>{P.lq=clamp((P.lq||0)+d,0,64)},reset:()=>{P.lq=0}},
  {l:'GROOVE',show:()=>hex(P.groove||0),step:d=>{P.groove=clamp((P.groove||0)+d,0,31)},reset:()=>{P.groove=0}},
@@ -1238,7 +1270,7 @@ function helpModal(){openMod(`<h2>Commandes (d'après le M8)</h2><dl>
 <dt>EDIT + ◀▶ / ▲▼</dt><dd>Petit / grand pas. Sur une colonne d'effet, EDIT + ▲▼ ouvre l'aide des effets : flèches pour choisir, relâcher EDIT pour insérer.</dd>
 <dt>EDIT + OPTION</dt><dd>Efface (coupe). Sur une note vide : NOTE OFF. Dans INS, MIX, EFX, PRJ : valeur par défaut.</dd>
 <dt>SHIFT + OPTION</dt><dd>Mode sélection. Puis OPTION copie, EDIT + OPTION coupe, SHIFT + EDIT colle. SHIFT + OPTION puis EDIT sur une chaîne, phrase ou instrument : clone (double appui sur une chaîne : clone profond avec ses phrases).</dd>
-<dt>Instruments</dt><dd>WAVSYNTH : 16 formes (dont 7 tables) déformées par SIZE, MULT, WARP, MIRROR (modulables dans MOD). FMSYNTH 2-OP (simple) et 4-OP : 8 algorithmes, chaque opérateur avec forme, ratio, niveau et decay (TENU = sans decay). HYPERSYNTH : accord de 1 à 6 notes en dents de scie, renversement, SWARM (désaccord en essaim), LARGEUR stéréo, SUB OSC. MACROSYNTH : les 47 formes de Braids (Mutable Instruments) avec TIMBRE, COLOR, BITS et ÉCHANT. (dégradation), filtre et enveloppe. Plus SAMPLER, PLAITS, RINGS et SUNVOX.</dd>
+<dt>Instruments</dt><dd>MIDI OUT : n'émet pas de son, envoie les notes en MIDI (USB-C) sur le PORT et le CANAL choisis, avec PROGRAMME et 4 CC envoyés à chaque note. BEND RANGE (réglé pareil sur l'appareil) envoie les quarts de ton et décalages de gamme en pitch bend. CUT, RES, PAN, VOL, envois → CC 74, 71, 10, 7, 94/91/93. PRJ ▸ MIDI SORTIE / HORLOGE MIDI (24 ppq, start/stop). WAVSYNTH : 16 formes (dont 7 tables) déformées par SIZE, MULT, WARP, MIRROR (modulables dans MOD). FMSYNTH 2-OP (simple) et 4-OP : 8 algorithmes, chaque opérateur avec forme, ratio, niveau et decay (TENU = sans decay). HYPERSYNTH : accord de 1 à 6 notes en dents de scie, renversement, SWARM (désaccord en essaim), LARGEUR stéréo, SUB OSC. MACROSYNTH : les 47 formes de Braids (Mutable Instruments) avec TIMBRE, COLOR, BITS et ÉCHANT. (dégradation), filtre et enveloppe. Plus SAMPLER, PLAITS, RINGS et SUNVOX.</dd>
 <dt>Mixeur et effets</dt><dd>MIX : volume des pistes, retours MOD FX / DELAY / REVERB, filtre DJ, LIMITEUR (OFF, COMP, CLIP, SOFT) avec seuil ou drive, MASTER. EFX : MOD FX (CHORUS, FLANGER, PHASER, ENSEMBLE, VIBRATO) avec vitesse, profondeur, feedback, largeur et envois vers delay et reverb ; DELAY avec filtre, PING-PONG et envoi vers la reverb ; REVERB ; EQ MASTER 3 bandes. Dans INS : ENVOI MFX et EQ 3 bandes par instrument. Effet MFX XX dans les phrases ; ENVOI MFX modulable dans MOD.</dd>
 <dt>RENDU WAV</dt><dd>PRJ ▸ RENDU WAV. Joue le morceau en temps réel et l'enregistre : mix stéréo, ou pistes séparées (8 pistes + retour delay/reverb, dans un .zip). Chaque piste s'arrête à la fin de sa colonne de chaînes ; la queue laisse finir reverb et delay. Les mutes et solos sont respectés. Ensuite : Partager (vers une autre app), Télécharger, ou → Sample (pour le réutiliser dans le tracker).</dd>
 <dt>SAMPLE EDITOR</dt><dd>INS (type SAMPLER) ▸ ÉDITER / REC. SÉLECTION et BOUCLE ont deux colonnes (◀▶) : début et fin. EDIT + ◀▶ règle finement (zoom auto), EDIT + ▲▼ grossièrement, OPTION + ▲▼ / ◀▶ cale sur le tempo (4 pas / 1 pas). SLICE : EDIT ajoute un marqueur au début de la sélection, ou à la tête de lecture pendant l'écoute (lazy chop : lance PLAY puis tape EDIT en rythme) ; EDIT + OPTION le supprime. PROCESS : choisir avec EDIT + ◀▶, appliquer avec EDIT (sur la sélection, ou tout le sample si rien n'est sélectionné). ANNULER garde 6 étapes. REC : MICRO, SORTIE (resampling), SORTIE + SONG (lance le morceau). SAUVER crée un nouveau sample ; ÉCRASER remplace un sample importé. OPTION seul : retour à INS. Dans INS, SLICES = FICHIER joue la slice selon la note (C-4 = 00, C#4 = 01…) ; l'effet SLI XX joue la slice XX. Si BOUCLE est activée dans INS, la boucle du fichier est utilisée.</dd>
