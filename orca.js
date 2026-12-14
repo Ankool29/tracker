@@ -276,7 +276,7 @@ function status(){
  $('#osr').innerHTML=(msg?'<b>'+T.esc(msg)+'</b><br>':'')+(w*h>1?'<i>SÉL '+w+'×'+h+'</i> ':'')+(selMode?'<i>MODE SÉL</i> ':'')+o+(m?' · '+T.esc(m.slice(0,18)):'')+(run&&lastNotes?'<br>♪ '+T.esc(lastNotes):'');
  $('#obv').textContent=T.P.bpm;$('#ofr').textContent='f '+orca.f;
  const pl=$('#opl');pl.classList.toggle('on',!!run);pl.textContent=run?'■ STOP':'▶ PLAY';
- const b=$('#bpm');if(b)b.innerHTML=(run?'<span style="color:#46f27f">▶ ORCA</span>':'■ STOP')+'<br>'+T.P.bpm+' BPM';
+ const b=$('#bpm');if(b){b._h=null;b.innerHTML=(run?'<span style="color:#46f27f">▶ ORCA</span>':'■ STOP')+'<br>'+T.P.bpm+' BPM'}
  kbState();
 }
 let msg='',msgT=0;function toast(s){msg=s;clearTimeout(msgT);msgT=setTimeout(()=>{msg='';reqDraw()},1800);reqDraw()}

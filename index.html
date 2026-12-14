@@ -641,7 +641,7 @@ function startPlay(mode){
  if(P.midi&&P.midi.clk&&MIDI.out)midiSend([0xFA],play.nextT);
 }
 function stopPlay(){if(!play)return;const t=ac.currentTime;play.tracks.forEach(tr=>{tr.voice&&tr.voice.release(t,true);(tr.dv||[]).forEach(v=>v&&v.release(t,true));tr.dv=[]});play=null;evq.length=0;pos.fill(null);if(MIDI.out){midiFlush(true);if(P.midi&&P.midi.clk)midiSend([0xFC],t);const used=new Set(P.inst.filter(I=>I&&I.type==='MID').map(I=>(I.mch||0)&15));used.forEach(c=>{midiSend([0xB0+c,123,0],t);midiSend([0xE0+c,0,64],t)})}}
-function sched(){if(window.ORCA)ORCA.sched();if(!play)return;if(play.nextT<ac.currentTime-.2)play.nextT=ac.currentTime+.02;while(play&&play.nextT<ac.currentTime+.12){doTick(play.nextT);if(play){play.nextT+=tickDur();play.tick++}}}
+function sched(){if(window.ORCA)ORCA.sched();if(!play)return;if(play.nextT<ac.currentTime-.2)play.nextT=ac.currentTime+.02;while(play&&play.nextT<ac.currentTime+.16){doTick(play.nextT);if(play){play.nextT+=tickDur();play.tick++}}}
 /* ---------- live mode ---------- */
 const LQ=v=>v?hex(v)+' = '+v+' pas':'FIN DE CHAÎNE';
 function cueNow(tr,i,t){const c=tr.cue;tr.cue=null;
@@ -1093,6 +1093,12 @@ function projRows(){return[
 const ROW=['song','chain','phrase','inst','table'];
 const OKV=['pool','inst','imod','table','sedit'];const tabList=()=>V.oins?TABS.filter(t=>OKV.includes(t[0])):TABS;
 const TABS=[['proj','PRJ'],['song','SNG'],['chain','CHN'],['phrase','PHR'],['scale','SCL'],['groove','GRV'],['pool','POL'],['inst','INS'],['imod','MOD'],['table','TBL'],['mix','MIX'],['fxs','EFX']];
+/* rendu économe : on ne touche au DOM que là où le texte a changé (évite les blocages qui font sauter le son) */
+function setHTML(el,h){if(el&&el._h!==h){el._h=h;el.innerHTML=h}}
+function setTabs(v){const el=$('#tabs'),h=tabList().map(([k,l])=>'<button data-v="'+k+'" class="'+(k===v?'on':'')+'">'+l+'</button>').join('');if(el._h===h)return;el._h=h;el.innerHTML=h;const o=el.querySelector('.on');if(o){const a=o.offsetLeft,b=a+o.offsetWidth;if(a<el.scrollLeft||b>el.scrollLeft+el.clientWidth)el.scrollLeft=a-8}}
+function setLines(L){const H=L.map(l=>'<div class="ln'+(l.startsWith('<canvas')?' wvl':'')+'">'+l+'</div>'),old=scr._L,fx=V.fxp||V.view==='sedit';
+ if(!fx&&old&&old.length===H.length&&scr.childElementCount===H.length){for(let i=0;i<H.length;i++)if(H[i]!==old[i])scr.children[i].outerHTML=H[i];scr._L=H;return}
+ scr.innerHTML=H.join('')+(V.fxp?fxPicker():'');scr._L=fx?null:H}
 function enter(to){
  if(V.oins&&!OKV.includes(to)){toast('DEPUIS ORCA : POOL, INS, MOD, TBL');return}
  if(to==='chain'&&V.view==='song'){const c=P.song[V.song.r][V.song.c];if(c!=null)V.chain.id=c;V.track=V.song.c}
@@ -1546,7 +1552,7 @@ function render(){
   L=gridLines('table',['<span class="t">TABLE '+hex(V.table.id)+'</span>  ins '+hex(V.table.id)+' · '+ticFmt(tblMode(P.tables[V.table.id]||mkTable(),getInst(V.table.id))),'  TR V  FX1    FX2    FX3'],r=>r.toString(16).toUpperCase(),()=>false);
  }else{
   const rows=rowsOf(v),cv=V[v];cv.r=clamp(cv.r,0,rows.length-1);
-  if(panelMode()){scr.innerHTML=miPanel(P.inst[V.inst.id]||DEF,rows,cv.r);$('#tabs').innerHTML=tabList().map(([k,l])=>'<button data-v="'+k+'" class="'+(k===v?'on':'')+'">'+l+'</button>').join('');{const o=document.querySelector('#tabs .on');o&&o.scrollIntoView({inline:'nearest',block:'nearest'})}$('#bpm').innerHTML=(V.oins&&window.ORCA&&ORCA.playing()?'<span style="color:#46f27f">▶ ORCA</span>':isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM';renderStatus();return}
+  if(panelMode()){scr._L=null;scr.innerHTML=miPanel(P.inst[V.inst.id]||DEF,rows,cv.r);setTabs(v);setHTML($('#bpm'),(V.oins&&window.ORCA&&ORCA.playing()?'<span style="color:#46f27f">▶ ORCA</span>':isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM');renderStatus();return}
   const title={sedit:'SAMPLE EDITOR',scale:'SCALE '+hex(V.scale.id),imod:'MODULATION '+hex(V.inst.id),inst:'INSTRUMENT '+hex(V.inst.id),mix:'MIXEUR',proj:'PROJET',fxs:'EFFETS'}[v];
   L.push('<span class="t">'+title+'</span>');if(v==='sedit')L.push('<canvas id="wv"></canvas>');else L.push('');
   const WN=v==='sedit'?13:16,top=clamp(cv.r-(WN>>1),0,Math.max(0,rows.length-WN));
@@ -1555,12 +1561,12 @@ function render(){
    if(x.hd){L.push('<span class="h">'+PAD(x.l,15)+esc(x.show())+'</span>');continue}
    const c1=x.c2&&cv.c===1;L.push('<span class="kp'+(x.head?' mh':'')+'">'+PAD(x.l,15)+'</span><span class="c kx'+(r===cv.r&&!c1?' cur':'')+'" data-r="'+r+'" data-c="0">'+esc(x.show())+'</span>'+(x.c2?'  <span class="c kv'+(r===cv.r&&c1?' cur':'')+'" data-r="'+r+'" data-c="1">'+esc(x.c2.show())+'</span>':'')+bar)}
  }
- scr.innerHTML=L.map(l=>'<div class="ln'+(l.startsWith('<canvas')?' wvl':'')+'">'+l+'</div>').join('')+(V.fxp?fxPicker():'');if(v==='sedit'){seDraw();if(SE.zoom&&Date.now()<SE.zoom.until)requestAnimationFrame(seAnim)}
- $('#tabs').innerHTML=tabList().map(([k,l])=>'<button data-v="'+k+'" class="'+(k===v?'on':'')+'">'+l+'</button>').join('');{const o=document.querySelector('#tabs .on');o&&o.scrollIntoView({inline:'nearest',block:'nearest'})}
- $('#bpm').innerHTML=(V.oins&&window.ORCA&&ORCA.playing()?'<span style="color:#46f27f">▶ ORCA</span>':isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM';
+ setLines(L);if(v==='sedit'){seDraw();if(SE.zoom&&Date.now()<SE.zoom.until)requestAnimationFrame(seAnim)}
+ setTabs(v);
+ setHTML($('#bpm'),(V.oins&&window.ORCA&&ORCA.playing()?'<span style="color:#46f27f">▶ ORCA</span>':isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM');
  renderStatus();
 }
-function setMode(m){if(m==='seq')m='trk';if(m==='orca'&&!window.ORCA)m='trk';if(m==='micro'&&!window.MICRO)m='trk';if(m==='idee'&&!window.IDEE)m='trk';if(m==='mat'&&!window.MATRICE)m='trk';V.oins=false;V.mode=m;stopPlay();if(window.ORCA)ORCA.stop();const q=false,o=m==='orca',mc=m==='micro',ie=m==='idee',mt=m==='mat',t=!q&&!o&&!mc&&!ie&&!mt;$('#mode').textContent=o?'ORCA':mc?'MICRO':ie?'IDÉES':mt?'MATRICE':'TRK';document.body.classList.toggle('ie',ie);document.body.classList.toggle('mc',mc);if(window.MICRO)MICRO.show(mc);if(window.IDEE)IDEE.show(ie);if(window.MATRICE)MATRICE.show(mt);$('#tabs').hidden=!t;['#scr','#st','#pad'].forEach(x=>$(x).hidden=!t);document.body.classList.toggle('oc',o);try{localStorage.setItem('tracker.mode',m)}catch(e){}if(window.ORCA)ORCA.show(o);if(t)fit();render()}
+function setMode(m){if(m==='seq')m='trk';if(m==='orca'&&!window.ORCA)m='trk';if(m==='micro'&&!window.MICRO)m='trk';if(m==='idee'&&!window.IDEE)m='trk';if(m==='mat'&&!window.MATRICE)m='trk';V.oins=false;const pm=V.mode;V.mode=m;if(!(m==='mat'||pm==='mat'&&m==='trk'))stopPlay();if(window.ORCA)ORCA.stop();const q=false,o=m==='orca',mc=m==='micro',ie=m==='idee',mt=m==='mat',t=!q&&!o&&!mc&&!ie&&!mt;$('#mode').textContent=o?'ORCA':mc?'MICRO':ie?'IDÉES':mt?'MATRICE':'TRK';document.body.classList.toggle('ie',ie);document.body.classList.toggle('mc',mc);if(window.MICRO)MICRO.show(mc);if(window.IDEE)IDEE.show(ie);if(window.MATRICE)MATRICE.show(mt);$('#tabs').hidden=!t;['#scr','#st','#pad'].forEach(x=>$(x).hidden=!t);document.body.classList.toggle('oc',o);try{localStorage.setItem('tracker.mode',m)}catch(e){}if(window.ORCA)ORCA.show(o);if(t)fit();render()}
 function orcaIns(id){if(V.mode!=='orca')return;V.oins=true;V.pool.r=id;V.inst.id=id;V.view='pool';enter('inst');$('#orca').hidden=true;$('#tabs').hidden=false;['#scr','#st','#pad'].forEach(x=>$(x).hidden=false);document.body.classList.remove('oc');$('#mode').textContent='◀ ORCA';fit();render();toast('INS '+hex(id)+' · PLAY = ORCA · EDIT+PLAY = ÉCOUTER')}
 function orcaBack(){V.oins=false;sel=null;$('#tabs').hidden=true;['#scr','#st','#pad'].forEach(x=>$(x).hidden=true);$('#orca').hidden=false;document.body.classList.add('oc');$('#mode').textContent='ORCA';render()}
 const nextMode=()=>V.oins?orcaBack():setMode(V.mode==='trk'?'orca':V.mode==='orca'?'micro':V.mode==='micro'?'idee':V.mode==='idee'?'mat':'trk');
@@ -1581,7 +1587,7 @@ function frame(){
 }
 fit();render();requestAnimationFrame(frame);
 
-window.TRK={mkMx,mxVal,MXSRC,MXSHP,MXRATE,MXG,DSTL,dstList,get play(){return play},applyMix,mkPhrase,mkChain,get track(){return V.track},openChain:id=>{setMode('trk');enter('chain');V.chain.id=id;V.chain.r=0;render()},noteStr,writeNote:(n,adv)=>{const id=V.phrase.id;const ph=P.phrases[id]||(P.phrases[id]=mkPhrase());const r=V.phrase.r,st=ph[r];st.n=clamp(Math.round(n*2)/2,0,119);if(st.i==null)st.i=last.ins;last.note=st.n;if(adv!==false)V.phrase.r=(r+1)%16;dirty();return{id,r}},phraseInfo:()=>({id:V.phrase.id,r:V.phrase.r,ins:last.ins}),get edo(){return P.edo||12},openScale:i=>{setMode('trk');V.scale.id=i;enter('scale');render()},toast,get P(){return P},get ac(){return ac},get mode(){return V.mode},initAudio,getInst,mkVoice,dirty,openMod,closeMod,setMode,nextMode,immMenu,goFull,esc,vib,hex,editIns:orcaIns,instName:id=>hex(id)+' '+(P.inst[id]?instDesc(P.inst[id]):'(vide : WAV)'),setBpm:v=>{P.bpm=clamp(Math.round(v),40,300);applyMix();dirty()}};
+window.TRK={songToggle(){initAudio();if(play)stopPlay();else startPlay('song');render()},isPlaying:()=>!!play,mkMx,mxVal,MXSRC,MXSHP,MXRATE,MXG,DSTL,dstList,get play(){return play},applyMix,mkPhrase,mkChain,get track(){return V.track},openChain:id=>{setMode('trk');enter('chain');V.chain.id=id;V.chain.r=0;render()},noteStr,writeNote:(n,adv)=>{const id=V.phrase.id;const ph=P.phrases[id]||(P.phrases[id]=mkPhrase());const r=V.phrase.r,st=ph[r];st.n=clamp(Math.round(n*2)/2,0,119);if(st.i==null)st.i=last.ins;last.note=st.n;if(adv!==false)V.phrase.r=(r+1)%16;dirty();return{id,r}},phraseInfo:()=>({id:V.phrase.id,r:V.phrase.r,ins:last.ins}),get edo(){return P.edo||12},openScale:i=>{setMode('trk');V.scale.id=i;enter('scale');render()},toast,get P(){return P},get ac(){return ac},get mode(){return V.mode},initAudio,getInst,mkVoice,dirty,openMod,closeMod,setMode,nextMode,immMenu,goFull,esc,vib,hex,editIns:orcaIns,instName:id=>hex(id)+' '+(P.inst[id]?instDesc(P.inst[id]):'(vide : WAV)'),setBpm:v=>{P.bpm=clamp(Math.round(v),40,300);applyMix();dirty()}};
 window.__dbg=()=>({get lsh(){return lsh},get lpre(){return lpre},applyMix,buildMFX,renderModal,SAMPLES,SE,get play(){return play},trigger,tickTrack,mkTr,ac,ana,miReady,miErr,audition,initAudio,enter,render,V,P});
 try{if(!localStorage.getItem('tracker.vu')){localStorage.setItem('tracker.vu','1');setTimeout(helpModal,300)}}catch(e){}
 }

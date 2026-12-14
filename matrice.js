@@ -30,7 +30,7 @@ const css=`
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 const root=document.createElement('div');root.id='matrice';root.hidden=true;
 ($('#idees')||$('#micro')||$('#seq')||document.body.lastChild).after(root);
-root.innerHTML='<div class="mbar"><button id="mxcfg" class="p">RÉGLER</button><button id="mxon">ON</button><button id="mxrec" class="rec">● REC</button><button id="mxstop">STOP BOUCLES</button><span style="flex:1"></span><button id="mxhelp">?</button></div><div id="moled"></div><canvas id="mcv"></canvas>';
+root.innerHTML='<div class="mbar"><button id="mxpl">▶ SONG</button><button id="mxcfg" class="p">RÉGLER</button><button id="mxon">ON</button><button id="mxrec" class="rec">● REC</button><button id="mxstop">STOP BOUCLES</button><span style="flex:1"></span><button id="mxhelp">?</button></div><div id="moled"></div><canvas id="mcv"></canvas>';
 const cv=$('#mcv');
 
 /* géométrie de la grille 4×4 */
@@ -53,10 +53,11 @@ function draw(){
   if(S.rec&&k===S.sel){x.fillStyle='#ff5a5a';x.beginPath();x.arc(cx+R*.8,cy-R*.8,g.cs*.04,0,Math.PI*2);x.fill()}
  });
  const m=MX()[S.sel],lv=live(S.sel);
- $('#moled').innerHTML=`<b>E${S.sel+1}${m.name?' · '+esc(m.name):''}</b> ${m.on?'':'<span style="color:#ff8a8a">(OFF)</span>'}<br>${esc(srcTxt(m))} → <b>${esc(tgtName(m))} ${esc(dstName(m))}</b><br>${mainKey(m)==='val'?'valeur':'profondeur'} ${(m[mainKey(m)]-128>0?'+':'')}${m[mainKey(m)]-128}${lv!=null?' · sortie '+(lv>=0?'+':'')+lv.toFixed(2):''}<div class="bar"><i style="left:${lv==null?50:Math.min(50,(lv+1)*50)}%;right:${lv==null?50:100-Math.max(50,(lv+1)*50)}%"></i></div>`;
- $('#mxon').textContent=m.on?'ON':'OFF';$('#mxon').classList.toggle('p',!!m.on);$('#mxrec').classList.toggle('on',S.rec);
+ const oh=`<b>E${S.sel+1}${m.name?' · '+esc(m.name):''}</b> ${m.on?'':'<span style="color:#ff8a8a">(OFF)</span>'}<br>${esc(srcTxt(m))} → <b>${esc(tgtName(m))} ${esc(dstName(m))}</b><br>${mainKey(m)==='val'?'valeur':'profondeur'} ${(m[mainKey(m)]-128>0?'+':'')}${m[mainKey(m)]-128}${lv!=null?' · sortie '+(lv>=0?'+':'')+lv.toFixed(1):''}<div class="bar"><i style="left:${lv==null?50:Math.min(50,(lv+1)*50)}%;right:${lv==null?50:100-Math.max(50,(lv+1)*50)}%"></i></div>`;
+ const ol=$('#moled');if(ol._h!==oh){ol._h=oh;ol.innerHTML=oh}
+ $('#mxon').textContent=m.on?'ON':'OFF';$('#mxon').classList.toggle('p',!!m.on);$('#mxrec').classList.toggle('on',S.rec);const pl=T.isPlaying();if(S.pl!==pl){S.pl=pl;$('#mxpl').textContent=pl?'■ STOP':'▶ SONG';$('#mxpl').classList.toggle('rec',pl);$('#mxpl').classList.toggle('on',pl)}
 }
-let raf=0;function loop(){if(root.hidden){raf=0;return}draw();raf=requestAnimationFrame(loop)}
+let raf=0,odd=0;function loop(){if(root.hidden){raf=0;return}if(S.drag||(odd^=1))draw();raf=requestAnimationFrame(loop)}
 
 /* boucle de mouvement : écriture pendant le geste */
 function loopWrite(m,v){const ac=T.ac;if(!ac)return;const pl=T.play,t0=pl&&pl.t0!=null?pl.t0:0,pos=(ac.currentTime-t0)/(60/T.P.bpm/4),len=16*(m.bars||1);
@@ -101,6 +102,7 @@ function cfg(){
  bind();
 }
 $('#mxcfg').onclick=cfg;
+$('#mxpl').onclick=()=>{T.songToggle();T.vib&&T.vib(8)};
 $('#mxon').onclick=()=>{const m=MX()[S.sel];m.on=m.on?0:1;T.dirty()};
 $('#mxrec').onclick=()=>{const m=MX()[S.sel];S.rec=!S.rec;if(S.rec&&m.src!==4){m.src=4;m.on=1;m.loop=Array(64).fill(m.val);T.toast('E'+(S.sel+1)+' EN BOUCLE : TOURNE L\'ENCODEUR')}T.dirty()};
 $('#mxstop').onclick=()=>{MX().forEach(m=>{if(m.src===4){m.src=0}});S.rec=false;T.dirty();T.toast('BOUCLES ARRÊTÉES')};
