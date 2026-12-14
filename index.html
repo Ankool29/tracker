@@ -163,7 +163,7 @@ function dstList(I){const t=I.type,b=t==='PLT'?['harm','timb','morph']:t==='RNG'
 
 const newProject=()=>({v:1,bpm:120,song:Array.from({length:256},()=>Array(8).fill(null)),chains:Array(255).fill(null),phrases:Array(255).fill(null),inst:Array(128).fill(null),tables:Array(128).fill(null),mix:{t:Array(8).fill(0xE0),m:0xD0,dt:0x0C,df:0x60,rs:0x90,rd:0x80,dv:0xC0,rv:0x99,dj:0x80,djr:0,lim:0x40,lm:1,cv:0xC0,ct:0,cr:0x30,cd:0x80,cf:0x30,cw:0xC0,cdl:0,crv:0,dw:0,dlp:0xC0,drv:0,el:0x80,em:0x80,ef:0x80,eh:0x80},v:2,transp:0,groove:0,grooves:mkGrooves(),scales:mkScales(),key:0,scale:0});
 function mkGrooves(){const g=Array.from({length:32},()=>Array(16).fill(null));g[0][0]=6;g[0][1]=6;g[1][0]=7;g[1][1]=5;g[2][0]=8;g[2][1]=4;g[3][0]=3;return g}
-function migrate(p){if(!p)return p;const d={dt:0x0C,df:0x60,rs:0x90,rd:0x80,dv:0xC0,rv:0x99,dj:0x80,djr:0,lim:0x40,lm:1,cv:0xC0,ct:0,cr:0x30,cd:0x80,cf:0x30,cw:0xC0,cdl:0,crv:0,dw:0,dlp:0xC0,drv:0,el:0x80,em:0x80,ef:0x80,eh:0x80};p.mix=p.mix||{};if(!(p.v>=2)){p.mix.dt=0x0C;p.v=2}for(const k in d)if(p.mix[k]==null)p.mix[k]=d[k];if(!p.grooves)p.grooves=mkGrooves();if(p.transp==null)p.transp=0;if(p.groove==null)p.groove=0;if(!p.scales)p.scales=mkScales();if(p.key==null)p.key=0;if(p.scale==null)p.scale=0;if(p.lq==null)p.lq=0;if(!p.dph)p.dph={};return p}
+function migrate(p){if(!p)return p;const d={dt:0x0C,df:0x60,rs:0x90,rd:0x80,dv:0xC0,rv:0x99,dj:0x80,djr:0,lim:0x40,lm:1,cv:0xC0,ct:0,cr:0x30,cd:0x80,cf:0x30,cw:0xC0,cdl:0,crv:0,dw:0,dlp:0xC0,drv:0,el:0x80,em:0x80,ef:0x80,eh:0x80};p.mix=p.mix||{};if(!(p.v>=2)){p.mix.dt=0x0C;p.v=2}for(const k in d)if(p.mix[k]==null)p.mix[k]=d[k];if(!p.grooves)p.grooves=mkGrooves();if(p.transp==null)p.transp=0;if(p.groove==null)p.groove=0;if(!p.scales)p.scales=mkScales();if(p.key==null)p.key=0;if(p.scale==null)p.scale=0;if(p.lq==null)p.lq=0;if(!p.dph)p.dph={};if(!p.plen)p.plen={};if(!p.tdiv)p.tdiv=Array(8).fill(6);return p}
 
 function demo(){
  const p=newProject();
@@ -438,6 +438,20 @@ function trgHits(v){const x=v>>4,R=Math.random;
 const trgDesc=v=>v==null?'':!(v&15)?'COUPE LE PAD':TRGX[v>>4]+' · NIV '+(v&15).toString(16).toUpperCase();
 function euclid(n,k,rot){const a=[];for(let i=0;i<n;i++)a.push(k>0&&((i*k)%n)<k);const r=((rot%n)+n)%n;return a.slice(n-r).concat(a.slice(0,n-r))}
 /* ---------- FILL PATTERN (d'après le NerdSEQ) : remplit la phrase selon des règles ---------- */
+function rhythmModal(){
+ const id=V.phrase.id,tk=V.track;
+ const draw=()=>{const b=box.querySelector('#rthi');if(b)b.innerHTML='Phrase <b>'+hex(id)+'</b> : <b>'+phLen(id)+'</b> pas<br>Piste <b>'+(tk+1)+'</b> : horloge <b>'+tdivL(tk)+'</b>'};
+ openMod('<h2>LONGUEUR ET HORLOGE</h2><p class="mn" style="margin:4px 0">Une phrase plus courte boucle plus vite : 16 pas contre 12 ou 5 sur une autre piste = polyrythmie. L\'horloge ralentit (/2…/16) ou accélère (x2…x8) toute la piste.</p><p id="rthi" style="font-size:14px"></p>'
+  +'<div class="row"><button data-rl="-1">PAS −</button><button data-rl="1">PAS +</button>'+[3,4,5,6,7,8,12,16].map(n=>'<button data-rn="'+n+'">'+n+'</button>').join('')+'</div>'
+  +'<div class="row"><button data-rd="-1">◀ HORLOGE</button><button data-rd="1">HORLOGE ▶</button>'+DIVS.map((d,j)=>'<button data-rdi="'+j+'">'+d[0]+'</button>').join('')+'</div><div class="row"><button class="p" data-x>OK</button></div>');
+ const setL=n=>{n=clamp(n,1,16);if(n===16)delete P.plen[id];else P.plen[id]=n;dirty();render();draw()};
+ const setD=j=>{P.tdiv[tk]=clamp(j,0,DIVS.length-1);dirty();render();draw()};
+ box.querySelectorAll('[data-rl]').forEach(b=>b.onclick=()=>setL(phLen(id)+ +b.dataset.rl));
+ box.querySelectorAll('[data-rn]').forEach(b=>b.onclick=()=>setL(+b.dataset.rn));
+ box.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>setD((P.tdiv[tk]==null?6:P.tdiv[tk])+ +b.dataset.rd));
+ box.querySelectorAll('[data-rdi]').forEach(b=>b.onclick=()=>setD(+b.dataset.rdi));
+ draw();
+}
 function fillModal(){
  const id=V.phrase.id,dp=isDP(id),F=V.fill||(V.fill={lo:48,hi:60,dn:50,off:15,vlo:0x60,vhi:0xFF,vel:0,sc:1,iv:0,ev:4,sh:0,add:0,beat:1,cols:[1,1,1,0,0,0,0,0],xlo:0,xhi:0,ylo:10,yhi:15});
  const snap=deep(P.phrases[id]||mkPhrase()),ins=phraseIns(0);
@@ -638,15 +652,19 @@ function doTick(t){
  if(play.mode==='prev'){const tr=play.tracks[play.pt];if(play.tick===0)trigger(tr,play.pt,tr.last,t);else{tr.k++;tickTrack(tr,play.pt,t)}if(play.tick===play.relTick&&tr.voice)tr.voice.release(t);if(play.tick>play.relTick+4)play=null;return}
  play.tracks.forEach((tr,i)=>{
   if(!tr.on)return;tr.k++;tickTrack(tr,i,t);
-  if(--tr.tleft<=0){for(let g=0;g<17&&tr.on;g++){const gv=grooveVal(tr);if(gv===0){advance(tr,i,t);continue}tr.k=0;stepTrack(tr,i,t);tr.tleft=gv;break}}
+  if(--tr.tleft<=0){const F=play.mode==='prev'?1:tdivF(i);let n=0;while(tr.tleft<=1e-9&&tr.on&&n<9){n++;let g=0;for(;g<17&&tr.on;g++){const gv=grooveVal(tr);if(gv===0){advance(tr,i,t);continue}const o=tr.tleft>-1?tr.tleft:0,st=t+o*tickDur();tr.k=0;stepTrack(tr,i,st);tr.tleft=o+gv*F;break}if(g>=17)break}}
  });
 }
+/* horloge par piste (façon NerdSEQ) : multiplie la durée des pas */
+const DIVS=[['/16',16],['/8',8],['/6',6],['/4',4],['/3',3],['/2',2],['x1',1],['x2',1/2],['x3',1/3],['x4',1/4],['x6',1/6],['x8',1/8]];
+const tdivF=i=>(DIVS[(P.tdiv&&P.tdiv[i])==null?6:P.tdiv[i]]||DIVS[6])[1],tdivL=i=>(DIVS[(P.tdiv&&P.tdiv[i])==null?6:P.tdiv[i]]||DIVS[6])[0];
+const phLen=id=>id!=null&&P.plen&&P.plen[id]?P.plen[id]:16;
 function grooveVal(tr){const G=(P.grooves&&P.grooves[tr.grv])||P.grooves[0];if(tr.gi>=16||G[tr.gi]==null)tr.gi=0;const v=G[tr.gi];tr.gi++;return v==null?6:v}
 function stepTrack(tr,i,t){
  let ph=null,trn=0,cid=null;
  if(play.mode==='phrase')ph=tr.ph;
  else{cid=play.mode==='chain'?tr.ch:P.song[tr.row][i];const c=cid!=null?P.chains[cid]:null,cr=c&&c[tr.crow];if(cr&&cr.p!=null){ph=cr.p;trn=sx(cr.t)}}
- evq.push({t,i,row:tr.row,crow:tr.crow,step:tr.step,cid,ph});
+ evq.push({t,i,row:tr.row,crow:tr.crow,step:tr.step,cid,ph});tr.curPh=ph;
  tr.arp=null;tr.ret=null;tr.kil=-1;tr.off=-1;tr.pend=null;tr.arpOff=0;tr.pbn=0;tr.vb=null;tr.vib=0;
  const s=ph!=null&&P.phrases[ph]?P.phrases[ph][tr.step]:null;
  if(s&&isDP(ph)){drumStep(tr,i,t,s,P.dph[ph]);advance(tr,i,t);return}
@@ -674,7 +692,7 @@ function stepTrack(tr,i,t){
 function advance(tr,i,t){
  let jump=null;
  if(tr.hop!=null){const h=tr.hop;tr.hop=null;if(h===0xFF){tr.on=false;if(tr.voice)tr.voice.release(t,true);return}jump=h&15;tr.step=15}
- if(++tr.step<16)return;tr.step=jump==null?0:jump;
+ if(++tr.step<phLen(tr.curPh))return;tr.step=jump==null?0:jump;
  if(play.mode==='phrase')return;
  const cid=play.mode==='chain'?tr.ch:P.song[tr.row][i],c=cid!=null?P.chains[cid]:null;
  tr.crow++;if(c&&tr.crow<16&&c[tr.crow].p!=null)return;tr.crow=0;
@@ -905,9 +923,9 @@ function cloneSel(){
  if(R.r0!==R.r1||R.c0!==R.c1){toast('EDIT+OPTION pour couper');return false}
  const k=g.kind(cv.c),v=g.get(cv.r,cv.c);if(v==null||!(k==='chain'||k==='phrase'||k==='ins'))return false;
  const now=performance.now(),deepC=k==='chain'&&now-cloneTap.t<450&&cloneTap.r===cv.r&&cloneTap.c===cv.c;
- if(deepC){const ch=P.chains[cloneTap.id];if(ch)ch.forEach(x=>{if(x.p!=null&&P.phrases[x.p]){const np=firstFree('phrase');if(np!=null){P.phrases[np]=deep(P.phrases[x.p]);if(isDP(x.p))P.dph[np]=P.dph[x.p];x.p=np}}});sel=null;toast('CLONE PROFOND '+hex(cloneTap.id));dirty();return true}
+ if(deepC){const ch=P.chains[cloneTap.id];if(ch)ch.forEach(x=>{if(x.p!=null&&P.phrases[x.p]){const np=firstFree('phrase');if(np!=null){P.phrases[np]=deep(P.phrases[x.p]);if(isDP(x.p))P.dph[np]=P.dph[x.p];if(P.plen[x.p])P.plen[np]=P.plen[x.p];x.p=np}}});sel=null;toast('CLONE PROFOND '+hex(cloneTap.id));dirty();return true}
  const id=firstFree(k);if(id==null){toast('PLUS DE PLACE');return true}
- if(k==='chain')P.chains[id]=deep(P.chains[v]||mkChain());else if(k==='phrase'){P.phrases[id]=deep(P.phrases[v]||mkPhrase());if(isDP(v))P.dph[id]=P.dph[v];else delete P.dph[id]}else P.inst[id]=deep(P.inst[v]||mkInst());
+ if(k==='chain')P.chains[id]=deep(P.chains[v]||mkChain());else if(k==='phrase'){P.phrases[id]=deep(P.phrases[v]||mkPhrase());if(isDP(v))P.dph[id]=P.dph[v];else delete P.dph[id];if(P.plen[v])P.plen[id]=P.plen[v];else delete P.plen[id]}else P.inst[id]=deep(P.inst[v]||mkInst());
  g.set(cv.r,cv.c,id);remember(k,id);cloneTap={t:now,r:cv.r,c:cv.c,id};toast('CLONÉ → '+hex(id));dirty();return true
 }
 function rect(){const cv=V[V.view];return{r0:Math.min(sel.r,cv.r),r1:Math.max(sel.r,cv.r),c0:Math.min(sel.c,cv.c),c1:Math.max(sel.c,cv.c)}}
@@ -995,6 +1013,7 @@ function modSlotAt(){const row=imodRows()[V.imod.r];return row&&row.slot!=null?r
 function mixRows(){
  const M=P.mix,r=[],R=(l,k,def,fn,show)=>r.push({l,show:show||(()=>hex(M[k])),bar:M[k],step:d=>{M[k]=clamp(M[k]+d,0,255);(fn||applyMix)()},reset:()=>{M[k]=def;(fn||applyMix)()}});
  M.t.forEach((v,i)=>r.push({l:'PISTE '+(i+1)+(MS.mute[i]?' M':MS.solo[i]?' S':''),show:()=>hex(M.t[i]),bar:M.t[i],step:d=>{M.t[i]=clamp(M.t[i]+d,0,255);applyMix()},reset:()=>{M.t[i]=0xE0;applyMix()}}));
+ r.push({l:'',show:()=>'HORLOGE DES PISTES',hd:1});for(let i=0;i<8;i++)r.push({l:'HORLOGE P'+(i+1),show:()=>tdivL(i),big:1,step:d=>{P.tdiv[i]=clamp((P.tdiv[i]==null?6:P.tdiv[i])+Math.sign(d),0,DIVS.length-1)},reset:()=>{P.tdiv[i]=6}});r.push({l:'',show:()=>'RETOURS',hd:1});
  R('RETOUR MOD FX','cv',0xC0);R('RETOUR DELAY','dv',0xC0);R('RETOUR REVERB','rv',0x99);
  R('FILTRE DJ','dj',0x80,null,()=>M.dj===128?'80 OFF':hex(M.dj)+(M.dj<128?' LP':' HP'));R('RÉSO DJ','djr',0);
  r.push({l:'LIMITEUR',show:()=>['OFF','COMP','CLIP','SOFT'][M.lm==null?1:M.lm],big:1,step:d=>{M.lm=(((M.lm==null?1:M.lm)+Math.sign(d))%4+4)%4;applyMix()},reset:()=>{M.lm=1;applyMix()}});
@@ -1294,7 +1313,7 @@ function seditRows(){
 const mod=$('#mod'),box=$('#box');
 function openMod(html){box.onclick=null;box.innerHTML=html;mod.classList.add('on');box.querySelectorAll('[data-x]').forEach(b=>b.addEventListener('click',closeMod))}
 function closeMod(){mod.classList.remove('on')}
-document.addEventListener('click',e=>{const f=e.target.closest&&e.target.closest('#scr [data-fill]');if(f&&V.view==='phrase'){e.stopPropagation();fillModal();return}});
+document.addEventListener('click',e=>{const f=e.target.closest&&e.target.closest('#scr [data-fill]');if(f&&V.view==='phrase'){e.stopPropagation();fillModal();return}const h=e.target.closest&&e.target.closest('#scr [data-rth]');if(h&&V.view==='phrase'){e.stopPropagation();rhythmModal()}});
 document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('#scr [data-eu]');if(h&&V.view==='phrase'){e.stopPropagation();euModal(+h.dataset.eu)}},true);
 mod.addEventListener('click',e=>{if(e.target===mod)closeMod()});
 function confirmModal(q,ok){openMod('<h2>Confirmer</h2><p>'+esc(q)+'</p><div class="row"><button class="p" id="ok">Oui</button><button data-x>Annuler</button></div>');$('#ok').onclick=()=>{ok();closeMod();render()}}
@@ -1372,6 +1391,7 @@ function helpModal(){openMod(`<h2>Commandes (d'après le M8)</h2><dl>
 <dt>Mixeur et effets</dt><dd>MIX : volume des pistes, retours MOD FX / DELAY / REVERB, filtre DJ, LIMITEUR (OFF, COMP, CLIP, SOFT) avec seuil ou drive, MASTER. EFX : MOD FX (CHORUS, FLANGER, PHASER, ENSEMBLE, VIBRATO) avec vitesse, profondeur, feedback, largeur et envois vers delay et reverb ; DELAY avec filtre, PING-PONG et envoi vers la reverb ; REVERB ; EQ MASTER 3 bandes. Dans INS : ENVOI MFX et EQ 3 bandes par instrument. Effet MFX XX dans les phrases ; ENVOI MFX modulable dans MOD.</dd>
 <dt>RENDU WAV</dt><dd>PRJ ▸ RENDU WAV. Joue le morceau en temps réel et l'enregistre : mix stéréo, ou pistes séparées (8 pistes + retour delay/reverb, dans un .zip). Chaque piste s'arrête à la fin de sa colonne de chaînes ; la queue laisse finir reverb et delay. Les mutes et solos sont respectés. Ensuite : Partager (vers une autre app), Télécharger, ou → Sample (pour le réutiliser dans le tracker).</dd>
 <dt>SAMPLE EDITOR</dt><dd>INS (type SAMPLER) ▸ ÉDITER / REC. SÉLECTION et BOUCLE ont deux colonnes (◀▶) : début et fin. EDIT + ◀▶ règle finement (zoom auto), EDIT + ▲▼ grossièrement, OPTION + ▲▼ / ◀▶ cale sur le tempo (4 pas / 1 pas). SLICE : EDIT ajoute un marqueur au début de la sélection, ou à la tête de lecture pendant l'écoute (lazy chop : lance PLAY puis tape EDIT en rythme) ; EDIT + OPTION le supprime. PROCESS : choisir avec EDIT + ◀▶, appliquer avec EDIT (sur la sélection, ou tout le sample si rien n'est sélectionné). ANNULER garde 6 étapes. REC : MICRO, SORTIE (resampling), SORTIE + SONG (lance le morceau). SAUVER crée un nouveau sample ; ÉCRASER remplace un sample importé. OPTION seul : retour à INS. Dans INS, SLICES = FICHIER joue la slice selon la note (C-4 = 00, C#4 = 01…) ; l'effet SLI XX joue la slice XX. Si BOUCLE est activée dans INS, la boucle du fichier est utilisée.</dd>
+<dt>Longueur et horloge</dt><dd>Touche le compteur bleu à côté de FILL dans une phrase. Longueur de la phrase de 1 à 16 pas (les lignes au-delà sont grisées et ne jouent pas) : des longueurs différentes sur plusieurs pistes donnent de la polyrythmie. Horloge de la piste : /16 à /2 (plus lent) ou x2 à x8 (plus rapide), aussi dans MIX ▸ HORLOGE DES PISTES.</dd>
 <dt>FILL (générer une phrase)</dt><dd>Touche FILL à côté du titre d'une phrase. Phrase normale : plage de notes, notes OFF, gamme par défaut du projet, vélocité au hasard. Phrase DRUMS : colonnes à remplir, plages de frappe et de niveau. Pour les deux : densité au hasard (avec plus de coups sur les temps) ou « tous les X pas » avec décalage, remplacer ou ajouter dans les cases vides. GÉNÉRER relance, ANNULER rend la phrase d'avant.</dd>
 <dt>Mode LIVE</dt><dd>Dans SONG, SHIFT + ◀ entre ou sort du mode live. PLAY sur une case met la chaîne en attente pour sa piste ; elle démarre à la fin de la chaîne en cours (ou sur la grille de LIVE QUANTIZE dans PRJ : 01-40 pas ; une piste arrêtée démarre sur la mesure suivante). En live, chaque piste boucle sa chaîne. SHIFT + PLAY : arrête la piste (ou annule l'attente) ; sur une piste déjà arrêtée, arrête tout. ◀ + PLAY : met toute la ligne en attente (aussi hors live). Les cases en attente clignotent, les pistes qui jouent sont en vert.</dd>
 <dt>SCALE (gammes)</dt><dd>DEGRÉS : 12 (demi-tons) ou 24 (quarts de ton, 24-EDO) ; en 24, les notes s'écrivent avec + (demi-dièse) ou d (demi-bémol), par exemple E+4 ou Ed4, et PRJ ▸ SAISIE NOTES = QUARTS DE TON fait avancer EDIT + ◀▶ d'un quart de ton. SHIFT + ▲ depuis GRV, onglet SCL, ou PRJ ▸ SCALE. 16 gammes par projet ; la gamme 00 est celle par défaut (PRJ ▸ SCALE). TONALITÉ = note de base. Pour chaque degré : EN (ON / --) et un décalage de −24.00 à +24.00 demi-tons (micro-tonal). PRÉRÉGLAGE : choisir avec EDIT + ◀▶, appliquer avec EDIT. Les notes jouées (transposition de projet et de chaîne, ARP, PIT, tables) sont ramenées sur la gamme, et la saisie des notes saute les degrés absents. Effets SCA XY (piste) et SCG XY (global) : X tonalité, Y gamme. TRANSP. = OFF dans INS ignore gamme et transpositions (batterie).</dd>
@@ -1455,14 +1475,14 @@ const KC={trg:'kn',iname:'ki',gv:'kv',chain:'kc',phrase:'kc',ins:'ki',note:'kn',
 function fmtK(k,v){return k==='trg'?(v==null?'--':(v&15)?hex(v):'C'+(v>>4).toString(16).toUpperCase()):k==='iname'?PAD(instDesc(v==null?null:P.inst[v]),12):k==='note'?noteStr(v):k==='fx'?FX[v||0]:hex(v)}
 function cell(view,r,c,k,v,extra){const cv=V[view],e=v==null||((k==='fx'||k==='val')&&!v);return'<span class="c '+KC[k]+(e?' e':'')+(cv.r===r&&cv.c===c?' cur':'')+(inSel(r,c)?' sel':'')+(extra||'')+'" data-r="'+r+'" data-c="'+c+'">'+fmtK(k,v)+'</span>'}
 const PAD=(s,n)=>(s+' '.repeat(n)).slice(0,n);
-function gridLines(view,head,rowLbl,playRow){
+function gridLines(view,head,rowLbl,playRow,dimRow){
  const g=GRID[view],cv=V[view],L=[];
  const top=g.rows>16?clamp(cv.r-7,0,g.rows-16):0;
  L.push(head[0]);L.push('<span class="h">'+head[1]+'</span>');
  for(let r=top;r<top+16;r++){
   const pr=playRow(r);let s='<span class="rn'+(r%4===0?' rb':'')+(pr===true?' pl':'')+'" data-r="'+r+'" data-c="-1">'+rowLbl(r)+'</span>';
   for(let c=0;c<g.cols;c++){const k=g.kind(c);s+=' '+cell(view,r,c,k,g.get(r,c),(Array.isArray(pr)&&pr[c]?' pl':'')+(view==='song'&&isPlaying()&&play.mode==='song'&&play.tracks[c].cue&&play.tracks[c].cue.row===r?' cq':''))}
-  L.push(s);
+  L.push(dimRow&&dimRow(r)?'<span style="opacity:.28">'+s+'</span>':s);
  }
  return L;
 }
@@ -1479,7 +1499,7 @@ function render(){
  }else if(v==='phrase'){
   const id=V.phrase.id,I=getInst(phraseIns(V.phrase.r));
   const uses=P.chains.reduce((n,c)=>n+(c?c.filter(x=>x.p===id).length:0),0);
-  const dp=isDP(id);L=gridLines('phrase',['<span class="t" data-fill="1">PHRASE '+hex(id)+(uses>1?'*':'')+(dp?' DRUMS':'')+'</span> <span data-fill="1" style="color:#ffcf5c;border:1px solid #5f5030;border-radius:4px;padding:0 3px">FILL</span>  piste '+(V.track+1)+(dp?' kit '+hex(P.dph[id]):'')+(MS.mute[V.track]?' MUTE':MS.solo[V.track]?' SOLO':''),dp?' '+[0,1,2,3,4,5,6,7].map(k=>' <span data-eu="'+k+'" style="color:var(--acc);text-decoration:underline">'+(k+1)+'</span>').join(' ')+'  FX':'  N   V  I  FX1    FX2    FX3'],r=>r.toString(16).toUpperCase(),r=>pl&&pos.some(p=>p&&p.ph===id&&p.step===r));
+  const dp=isDP(id);L=gridLines('phrase',['<span class="t" data-fill="1">PHRASE '+hex(id)+(uses>1?'*':'')+(dp?' DRUMS':'')+'</span> <span data-fill="1" style="color:#ffcf5c;border:1px solid #5f5030;border-radius:4px;padding:0 3px">FILL</span> <span data-rth="1" style="color:#8fe3ff;border:1px solid #2d4a55;border-radius:4px;padding:0 3px">'+phLen(id)+(tdivF(V.track)!==1?' '+tdivL(V.track):'')+'</span>  piste '+(V.track+1)+(dp?' kit '+hex(P.dph[id]):'')+(MS.mute[V.track]?' MUTE':MS.solo[V.track]?' SOLO':''),dp?' '+[0,1,2,3,4,5,6,7].map(k=>' <span data-eu="'+k+'" style="color:var(--acc);text-decoration:underline">'+(k+1)+'</span>').join(' ')+'  FX':'  N   V  I  FX1    FX2    FX3'],r=>r.toString(16).toUpperCase(),r=>pl&&pos.some(p=>p&&p.ph===id&&p.step===r),r=>r>=phLen(id));
   if(dp){const K=P.inst[P.dph[id]],c=V.phrase.c,pd=K&&K.kit&&c<8?K.kit[c]:null;const cv0=c<8?GRID.phrase.get(V.phrase.r,c):null;L.push('<span class="h">'+(pd?'PAD '+(c+1)+' '+((SAMPLES[pd.s]||{}).name||'?').slice(0,6)+' · '+(cv0!=null?trgDesc(cv0):'TOUCHE '+(c+1)+' : EUCLIDE'):'FX : CHA, DEL')+'</span>')}else
   L.push('<span class="h">INS '+hex(phraseIns(V.phrase.r))+' '+TYPEL[I.type]+' · SCL '+scaleName(P.scale||0)+' '+NN[P.key||0].replace('-','')+(quarterMode()?' · ¼ TON':'')+'</span>');
  }else if(v==='pool'){
