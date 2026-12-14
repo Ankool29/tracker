@@ -497,7 +497,7 @@ function euModal(c){
  box.onclick=(e=>{const t=e.target.closest('[data-eus]');if(!t)return;const r=+t.dataset.eus,P0=ph(),s=P0[r];s.d=s.d||Array(8).fill(null);s.d[c]=s.d[c]==null?((E.x<<4)|E.y):null;if(s.d.every(x=>x==null))delete s.d;if(s.d&&s.d[c]!=null)padAudition(P.dph[id],c);dirty();render();draw()});
  draw();
 }
-function padHit(tr,i,K,k,lvl,t){const d=K.kit[k];tr.dv=tr.dv||[];
+function padHit(tr,i,K,k,lvl,t){const d=K.kit[k];if(window.VISU)VISU.hit(t,i,-1-k,lvl*17,-1);tr.dv=tr.dv||[];
  if(d.g)K.kit.forEach((e,j)=>{if(j!==k&&e.g===d.g&&tr.dv[j]){tr.dv[j].release(t,true);tr.dv[j]=null}});
  if(tr.dv[k])tr.dv[k].release(t,true);tr.dv[k]=kitVoice(K,k,Math.max(1,Math.round(lvl*17)),t,i)}
 function padAudition(kid,k){initAudio();if(!ac)return;const K=P.inst[kid];if(!K||K.type!=='KIT')return;const v=kitVoice(K,k,0xEE,ac.currentTime+.01,7);if(!(K.kit[k].l))setTimeout(()=>{try{v.release(ac.currentTime)}catch(e){}},3000)}
@@ -789,6 +789,7 @@ function applyMods(tr,t,start){
 function trigger(tr,i,note,t,keep){
  const id=tr.ins!=null?tr.ins:0,I=getInst(id),fx=note.fx||{};
  if(play&&play.mode!=='prev'&&!audible(i)){tr.last=note;tr.base=note.n;return}
+ if(window.VISU&&note.n!=null)VISU.hit(t,i,note.n,note.v==null?0xC0:note.v,id);
  if(fx.PSL&&!keep&&tr.voice&&tr.voice.alive(t)&&!tr.voice.rel&&tr.voice.I===I){tr.base=note.n;tr.xp=note.xp||0;tr.glide=fx.PSL*tickDur();updPitch(tr,t);tr.glide=0;tr.vel=note.v;setVel(tr,tr.tk?0xFF:note.v,t);applyFx(tr,fx,t);tr.last=note;return}
  if(tr.voice)tr.voice.release(t,true);
  if(!keep){tr.base=note.n;tr.xp=note.xp||0;tr.tOff=0;tr.pit=0;tr.fin=0;tr.bend=0;tr.ticks=0;const tb='TBL' in fx?fx.TBL&127:id;tr.tbl=P.tables[tb]?tblStart(tr,tb,I,note):null}
@@ -1190,7 +1191,7 @@ document.querySelectorAll('.k').forEach(el=>{const b=el.dataset.b;
 });
 document.addEventListener('contextmenu',e=>e.preventDefault());
 const KM={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',z:'opt',Z:'opt',x:'edit',X:'edit',Shift:'shift',' ':'play'};
-addEventListener('keydown',e=>{if($('#mod').classList.contains('on'))return;if(V.mode==='micro'||V.mode==='idee'||V.mode==='mat')return;if(V.mode==='orca'&&!V.oins)return;const b=KM[e.key];if(!b)return;e.preventDefault();if(e.repeat){if(ARW[b]){arrow(b);render()}return}press(b)});
+addEventListener('keydown',e=>{if($('#mod').classList.contains('on'))return;if(V.mode==='micro'||V.mode==='idee'||V.mode==='mat'||V.mode==='visu')return;if(V.mode==='orca'&&!V.oins)return;const b=KM[e.key];if(!b)return;e.preventDefault();if(e.repeat){if(ARW[b]){arrow(b);render()}return}press(b)});
 addEventListener('keyup',e=>{const b=KM[e.key];if(b)release(b)});
 
 /* tactile sur l'écran */
@@ -1459,8 +1460,8 @@ function goFull(){
 function leaveFull(){const d=document;d.body.classList.remove('imm');try{if(d.fullscreenElement)d.exitFullscreen()}catch(e){}setTimeout(()=>{fit();render()},300)}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('imm')){document.body.classList.remove('imm');fit();render()}});
 $('#fs1').addEventListener('click',goFull);
-function immMenu(){const L=[['trk','Aller au tracker'],['orca','Aller à Orca'],['micro','Atelier micro'],['idee','Carnet d\'idées'],['mat','Matrice (E16)']].filter(x=>x[0]!==V.mode);openMod('<h2>Menu</h2><div class="row">'+L.map((x,i)=>'<button class="'+(i?'':'p')+'" data-im="'+x[0]+'">'+x[1]+'</button>').join('')+'<button id="im2">Quitter le plein écran</button><button id="im3">Aide</button><button data-x>Fermer</button></div>');
- box.querySelectorAll('[data-im]').forEach(b=>b.onclick=()=>{closeMod();setMode(b.dataset.im)});$('#im2').onclick=()=>{closeMod();leaveFull()};$('#im3').onclick=()=>{closeMod();V.mode==='mat'&&window.MATRICE?MATRICE.help():V.mode==='idee'&&window.IDEE?IDEE.help():V.mode==='micro'&&window.MICRO?MICRO.help():V.mode==='orca'&&window.ORCA?ORCA.help():helpModal()}}
+function immMenu(){const L=[['trk','Aller au tracker'],['orca','Aller à Orca'],['micro','Atelier micro'],['idee','Carnet d\'idées'],['mat','Matrice (E16)'],['visu','Visuels']].filter(x=>x[0]!==V.mode);openMod('<h2>Menu</h2><div class="row">'+L.map((x,i)=>'<button class="'+(i?'':'p')+'" data-im="'+x[0]+'">'+x[1]+'</button>').join('')+'<button id="im2">Quitter le plein écran</button><button id="im3">Aide</button><button data-x>Fermer</button></div>');
+ box.querySelectorAll('[data-im]').forEach(b=>b.onclick=()=>{closeMod();setMode(b.dataset.im)});$('#im2').onclick=()=>{closeMod();leaveFull()};$('#im3').onclick=()=>{closeMod();V.mode==='visu'&&window.VISU?VISU.help():V.mode==='mat'&&window.MATRICE?MATRICE.help():V.mode==='idee'&&window.IDEE?IDEE.help():V.mode==='micro'&&window.MICRO?MICRO.help():V.mode==='orca'&&window.ORCA?ORCA.help():helpModal()}}
 let lastHead=0;
 function headTap(){if(!document.body.classList.contains('imm'))return;const n=performance.now();if(n-lastHead<350){lastHead=0;immMenu()}else lastHead=n}
 $('#st').addEventListener('click',headTap);
@@ -1504,7 +1505,7 @@ function miPanel(I,rows,cur){
 /* ---------- rendu ---------- */
 let msg='';
 function toast(s){msg=s;clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},1600);renderStatus()}
-function renderStatus(){if(V.mode==='micro'||V.mode==='idee'||V.mode==='mat')return;if(V.mode==='orca'&&!V.oins)return;
+function renderStatus(){if(V.mode==='micro'||V.mode==='idee'||V.mode==='mat'||V.mode==='visu')return;if(V.mode==='orca'&&!V.oins)return;
  $('#msg').innerHTML=msg?'<b>'+esc(msg)+'</b>':sel?'<b>SÉLECTION</b> OPT copie · EDIT coupe':esc(hint());
  $('#mods').textContent=['shift','opt','edit'].filter(k=>H[k]).map(k=>k.toUpperCase()).join('+');
 }
@@ -1526,7 +1527,7 @@ function gridLines(view,head,rowLbl,playRow,dimRow){
  return L;
 }
 function render(){
- if(V.mode==='micro'){window.MICRO&&MICRO.draw();return}if(V.mode==='idee'){window.IDEE&&IDEE.draw();return}if(V.mode==='mat'){return}
+ if(V.mode==='micro'){window.MICRO&&MICRO.draw();return}if(V.mode==='idee'){window.IDEE&&IDEE.draw();return}if(V.mode==='mat'||V.mode==='visu'){return}
  if(V.mode==='orca'&&!V.oins){window.ORCA&&ORCA.draw();return}
  let L=[];const v=V.view,pl=isPlaying()?play.mode:null;
  if(v==='song'){
@@ -1566,10 +1567,10 @@ function render(){
  setHTML($('#bpm'),(V.oins&&window.ORCA&&ORCA.playing()?'<span style="color:#46f27f">▶ ORCA</span>':isPlaying()?'<span style="color:#46f27f">▶ '+play.mode.toUpperCase()+'</span>':'■ STOP')+'<br>'+P.bpm+' BPM');
  renderStatus();
 }
-function setMode(m){if(m==='seq')m='trk';if(m==='orca'&&!window.ORCA)m='trk';if(m==='micro'&&!window.MICRO)m='trk';if(m==='idee'&&!window.IDEE)m='trk';if(m==='mat'&&!window.MATRICE)m='trk';V.oins=false;const pm=V.mode;V.mode=m;if(!(m==='mat'||pm==='mat'&&m==='trk'))stopPlay();if(window.ORCA)ORCA.stop();const q=false,o=m==='orca',mc=m==='micro',ie=m==='idee',mt=m==='mat',t=!q&&!o&&!mc&&!ie&&!mt;$('#mode').textContent=o?'ORCA':mc?'MICRO':ie?'IDÉES':mt?'MATRICE':'TRK';document.body.classList.toggle('ie',ie);document.body.classList.toggle('mc',mc);if(window.MICRO)MICRO.show(mc);if(window.IDEE)IDEE.show(ie);if(window.MATRICE)MATRICE.show(mt);$('#tabs').hidden=!t;['#scr','#st','#pad'].forEach(x=>$(x).hidden=!t);document.body.classList.toggle('oc',o);try{localStorage.setItem('tracker.mode',m)}catch(e){}if(window.ORCA)ORCA.show(o);if(t)fit();render()}
+function setMode(m){if(m==='seq')m='trk';if(m==='orca'&&!window.ORCA)m='trk';if(m==='micro'&&!window.MICRO)m='trk';if(m==='idee'&&!window.IDEE)m='trk';if(m==='mat'&&!window.MATRICE)m='trk';if(m==='visu'&&!window.VISU)m='trk';V.oins=false;const pm=V.mode;V.mode=m;if(!(m==='mat'||m==='visu'||(pm==='mat'||pm==='visu')&&m!=='orca'&&m!=='micro'&&m!=='idee'))stopPlay();if(window.ORCA)ORCA.stop();const q=false,o=m==='orca',mc=m==='micro',ie=m==='idee',mt=m==='mat',vi=m==='visu',t=!q&&!o&&!mc&&!ie&&!mt&&!vi;$('#mode').textContent=o?'ORCA':mc?'MICRO':ie?'IDÉES':mt?'MATRICE':vi?'VISU':'TRK';document.body.classList.toggle('ie',ie);document.body.classList.toggle('mc',mc);if(window.MICRO)MICRO.show(mc);if(window.IDEE)IDEE.show(ie);if(window.MATRICE)MATRICE.show(mt);if(window.VISU)VISU.show(vi);$('#tabs').hidden=!t;['#scr','#st','#pad'].forEach(x=>$(x).hidden=!t);document.body.classList.toggle('oc',o);try{localStorage.setItem('tracker.mode',m)}catch(e){}if(window.ORCA)ORCA.show(o);if(t)fit();render()}
 function orcaIns(id){if(V.mode!=='orca')return;V.oins=true;V.pool.r=id;V.inst.id=id;V.view='pool';enter('inst');$('#orca').hidden=true;$('#tabs').hidden=false;['#scr','#st','#pad'].forEach(x=>$(x).hidden=false);document.body.classList.remove('oc');$('#mode').textContent='◀ ORCA';fit();render();toast('INS '+hex(id)+' · PLAY = ORCA · EDIT+PLAY = ÉCOUTER')}
 function orcaBack(){V.oins=false;sel=null;$('#tabs').hidden=true;['#scr','#st','#pad'].forEach(x=>$(x).hidden=true);$('#orca').hidden=false;document.body.classList.add('oc');$('#mode').textContent='ORCA';render()}
-const nextMode=()=>V.oins?orcaBack():setMode(V.mode==='trk'?'orca':V.mode==='orca'?'micro':V.mode==='micro'?'idee':V.mode==='idee'?'mat':'trk');
+const nextMode=()=>V.oins?orcaBack():setMode(V.mode==='trk'?'orca':V.mode==='orca'?'micro':V.mode==='micro'?'idee':V.mode==='idee'?'mat':V.mode==='mat'?'visu':'trk');
 $('#mode').addEventListener('click',nextMode);
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){enter(b.dataset.v);render()}});
 function fit(){const w=scr.clientWidth-18,h=scr.clientHeight-14;const fs=Math.min(w/(34*.6),h/(19*1.28),20);document.documentElement.style.setProperty('--fs',Math.max(9,fs).toFixed(1)+'px')}
@@ -1587,10 +1588,10 @@ function frame(){
 }
 fit();render();requestAnimationFrame(frame);
 
-window.TRK={songToggle(){initAudio();if(play)stopPlay();else startPlay('song');render()},isPlaying:()=>!!play,mkMx,mxVal,MXSRC,MXSHP,MXRATE,MXG,DSTL,dstList,get play(){return play},applyMix,mkPhrase,mkChain,get track(){return V.track},openChain:id=>{setMode('trk');enter('chain');V.chain.id=id;V.chain.r=0;render()},noteStr,writeNote:(n,adv)=>{const id=V.phrase.id;const ph=P.phrases[id]||(P.phrases[id]=mkPhrase());const r=V.phrase.r,st=ph[r];st.n=clamp(Math.round(n*2)/2,0,119);if(st.i==null)st.i=last.ins;last.note=st.n;if(adv!==false)V.phrase.r=(r+1)%16;dirty();return{id,r}},phraseInfo:()=>({id:V.phrase.id,r:V.phrase.r,ins:last.ins}),get edo(){return P.edo||12},openScale:i=>{setMode('trk');V.scale.id=i;enter('scale');render()},toast,get P(){return P},get ac(){return ac},get mode(){return V.mode},initAudio,getInst,mkVoice,dirty,openMod,closeMod,setMode,nextMode,immMenu,goFull,esc,vib,hex,editIns:orcaIns,instName:id=>hex(id)+' '+(P.inst[id]?instDesc(P.inst[id]):'(vide : WAV)'),setBpm:v=>{P.bpm=clamp(Math.round(v),40,300);applyMix();dirty()}};
+window.TRK={get ana(){return ana},songToggle(){initAudio();if(play)stopPlay();else startPlay('song');render()},isPlaying:()=>!!play,mkMx,mxVal,MXSRC,MXSHP,MXRATE,MXG,DSTL,dstList,get play(){return play},applyMix,mkPhrase,mkChain,get track(){return V.track},openChain:id=>{setMode('trk');enter('chain');V.chain.id=id;V.chain.r=0;render()},noteStr,writeNote:(n,adv)=>{const id=V.phrase.id;const ph=P.phrases[id]||(P.phrases[id]=mkPhrase());const r=V.phrase.r,st=ph[r];st.n=clamp(Math.round(n*2)/2,0,119);if(st.i==null)st.i=last.ins;last.note=st.n;if(adv!==false)V.phrase.r=(r+1)%16;dirty();return{id,r}},phraseInfo:()=>({id:V.phrase.id,r:V.phrase.r,ins:last.ins}),get edo(){return P.edo||12},openScale:i=>{setMode('trk');V.scale.id=i;enter('scale');render()},toast,get P(){return P},get ac(){return ac},get mode(){return V.mode},initAudio,getInst,mkVoice,dirty,openMod,closeMod,setMode,nextMode,immMenu,goFull,esc,vib,hex,editIns:orcaIns,instName:id=>hex(id)+' '+(P.inst[id]?instDesc(P.inst[id]):'(vide : WAV)'),setBpm:v=>{P.bpm=clamp(Math.round(v),40,300);applyMix();dirty()}};
 window.__dbg=()=>({get lsh(){return lsh},get lpre(){return lpre},applyMix,buildMFX,renderModal,SAMPLES,SE,get play(){return play},trigger,tickTrack,mkTr,ac,ana,miReady,miErr,audition,initAudio,enter,render,V,P});
 try{if(!localStorage.getItem('tracker.vu')){localStorage.setItem('tracker.vu','1');setTimeout(helpModal,300)}}catch(e){}
 }
 </script>
-<script src="orca.js"></script><script src="micro.js"></script><script src="idees.js"></script><script src="matrice.js"></script>
+<script src="orca.js"></script><script src="micro.js"></script><script src="idees.js"></script><script src="matrice.js"></script><script src="visu.js"></script>
 <script>try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}</script></body></html>
