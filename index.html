@@ -423,13 +423,43 @@ function drumStep(tr,i,t,s,kid){
  if('CHA' in fx){const x=fx.CHA>>4;if(x<15&&Math.random()*15>=x)return}
  if(fx.DEL)del=fx.DEL;
  const dt=tickDur(),stepD=6*dt,t0=t+del*dt;tr.dv=tr.dv||[];
- for(let k=0;k<8;k++){const v=s.d&&s.d[k];if(v==null)continue;const reps=(v>>4)+1,lvl=v&15;
+ for(let k=0;k<8;k++){const v=s.d&&s.d[k];if(v==null)continue;const lvl=v&15;
   if(!lvl){if(tr.dv[k]){tr.dv[k].release(t0,true);tr.dv[k]=null}continue}
-  for(let r=0;r<reps;r++)padHit(tr,i,K,k,lvl,t0+r*stepD/reps)}
+  for(const h of trgHits(v))padHit(tr,i,K,k,lvl*h.g,t0+h.o*stepD)}
+}
+/* valeur XY d'un trigger : Y = niveau, X = façon de frapper (ratchets façon NerdSEQ) */
+const TRGX=['1 COUP','2 COUPS','3 (TRIOLET)','4 COUPS','5 (QUINTOLET)','6 COUPS','7 COUPS','8 COUPS','1 À 4 AU HASARD','FLA','1001','001111','110011','RETARD 1/3','CONTRETEMPS','HUMAIN'];
+const trgPat=(p,g)=>[...p].map((c,i)=>c==='1'?{o:i/p.length,g:g||1}:null).filter(Boolean);
+function trgHits(v){const x=v>>4,R=Math.random;
+ if(x<8){const n=x+1;return Array.from({length:n},(_,r)=>({o:r/n,g:1}))}
+ switch(x){case 8:{const n=1+Math.floor(R()*4);return Array.from({length:n},(_,r)=>({o:r/n,g:1}))}
+  case 9:return[{o:0,g:.45},{o:.07,g:1}];case 10:return trgPat('1001');case 11:return trgPat('001111');case 12:return trgPat('110011');
+  case 13:return[{o:1/3,g:1}];case 14:return[{o:.5,g:1}];default:return[{o:R()*.12,g:.8+R()*.2}]}}
+const trgDesc=v=>v==null?'':!(v&15)?'COUPE LE PAD':TRGX[v>>4]+' · NIV '+(v&15).toString(16).toUpperCase();
+function euclid(n,k,rot){const a=[];for(let i=0;i<n;i++)a.push(k>0&&((i*k)%n)<k);const r=((rot%n)+n)%n;return a.slice(n-r).concat(a.slice(0,n-r))}
+function euModal(c){
+ const id=V.phrase.id;if(!isDP(id))return;const E=V.eu||(V.eu={k:4,rot:0,y:15,x:0});E.c=c;
+ const K=P.inst[P.dph[id]],pd=K&&K.kit?K.kit[c]:null,ph=()=>P.phrases[id]||(P.phrases[id]=mkPhrase());
+ const write=()=>{const pat=euclid(16,E.k,E.rot),P0=ph();for(let r=0;r<16;r++){const s=P0[r];s.d=s.d||Array(8).fill(null);s.d[c]=pat[r]?(E.x<<4)|E.y:null;if(s.d.every(x=>x==null))delete s.d}dirty();render();draw()};
+ const cur=()=>P.phrases[id]?P.phrases[id].map(s=>s.d?s.d[c]:null):Array(16).fill(null);
+ const draw=()=>{const col=cur(),b=box.querySelector('#eugrid');if(!b)return;b.innerHTML=col.map((v,r)=>'<button data-eus="'+r+'" style="min-width:0;padding:0;height:34px;'+(v!=null?'background:'+((v&15)?'var(--acc);color:#04140d':'#5a2a2e;color:#fff'):'')+(r%4===0?';border-color:#5f6676':'')+'">'+(v!=null?hex(v):'')+'</button>').join('');
+  box.querySelector('#eui').innerHTML='COUPS <b>'+E.k+'</b>/16 · ROTATION <b>'+E.rot+'</b> · NIVEAU <b>'+E.y.toString(16).toUpperCase()+'</b><br>FRAPPE <b>'+TRGX[E.x]+'</b>'};
+ openMod('<h2>PAD '+(c+1)+(pd?' · '+esc((SAMPLES[pd.s]||{}).name||''):'')+'</h2><p class="mn" style="margin:4px 0">Rythme euclidien : les coups sont répartis le plus régulièrement possible sur 16 pas. Touche une case pour l\'ajouter ou l\'enlever à la main.</p>'
+  +'<div id="eugrid" style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:8px 0"></div><p id="eui" style="font-size:13px"></p>'
+  +'<div class="row"><button data-eu2="k-">COUPS −</button><button data-eu2="k+">COUPS +</button><button data-eu2="r-">◀ ROT</button><button data-eu2="r+">ROT ▶</button></div>'
+  +'<div class="row"><button data-eu2="y-">NIV −</button><button data-eu2="y+">NIV +</button><button data-eu2="x-">◀ FRAPPE</button><button data-eu2="x+">FRAPPE ▶</button></div>'
+  +'<div class="row"><button data-eu2="clr">Vider la colonne</button><button data-eu2="play">Écouter le pad</button><button class="p" data-x>OK</button></div>');
+ box.querySelectorAll('[data-eu2]').forEach(b=>b.onclick=()=>{const a=b.dataset.eu2;
+  if(a==='k-')E.k=clamp(E.k-1,0,16);else if(a==='k+')E.k=clamp(E.k+1,0,16);else if(a==='r-')E.rot--;else if(a==='r+')E.rot++;
+  else if(a==='y-')E.y=clamp(E.y-1,1,15);else if(a==='y+')E.y=clamp(E.y+1,1,15);else if(a==='x-')E.x=(E.x+15)%16;else if(a==='x+')E.x=(E.x+1)%16;
+  else if(a==='play'){padAudition(P.dph[id],c);return}
+  if(a==='clr'){E.k=0}write()});
+ box.onclick=(e=>{const t=e.target.closest('[data-eus]');if(!t)return;const r=+t.dataset.eus,P0=ph(),s=P0[r];s.d=s.d||Array(8).fill(null);s.d[c]=s.d[c]==null?((E.x<<4)|E.y):null;if(s.d.every(x=>x==null))delete s.d;if(s.d&&s.d[c]!=null)padAudition(P.dph[id],c);dirty();render();draw()});
+ draw();
 }
 function padHit(tr,i,K,k,lvl,t){const d=K.kit[k];tr.dv=tr.dv||[];
  if(d.g)K.kit.forEach((e,j)=>{if(j!==k&&e.g===d.g&&tr.dv[j]){tr.dv[j].release(t,true);tr.dv[j]=null}});
- if(tr.dv[k])tr.dv[k].release(t,true);tr.dv[k]=kitVoice(K,k,Math.round(lvl*17),t,i)}
+ if(tr.dv[k])tr.dv[k].release(t,true);tr.dv[k]=kitVoice(K,k,Math.max(1,Math.round(lvl*17)),t,i)}
 function padAudition(kid,k){initAudio();if(!ac)return;const K=P.inst[kid];if(!K||K.type!=='KIT')return;const v=kitVoice(K,k,0xEE,ac.currentTime+.01,7);if(!(K.kit[k].l))setTimeout(()=>{try{v.release(ac.currentTime)}catch(e){}},3000)}
 function newDrumPhrase(kid){const id=firstFree('phrase');if(id==null){toast('PLUS DE PHRASE LIBRE');return}P.phrases[id]=mkPhrase();P.dph[id]=kid;dirty();V.phrase.id=id;V.phrase.r=0;V.phrase.c=0;enter('phrase');toast('PHRASE DRUMS '+hex(id))}
 /* ---------- MIDI OUT ---------- */
@@ -1236,8 +1266,9 @@ function seditRows(){
 }
 /* ---------- fenêtres ---------- */
 const mod=$('#mod'),box=$('#box');
-function openMod(html){box.innerHTML=html;mod.classList.add('on');box.querySelectorAll('[data-x]').forEach(b=>b.addEventListener('click',closeMod))}
+function openMod(html){box.onclick=null;box.innerHTML=html;mod.classList.add('on');box.querySelectorAll('[data-x]').forEach(b=>b.addEventListener('click',closeMod))}
 function closeMod(){mod.classList.remove('on')}
+document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('#scr [data-eu]');if(h&&V.view==='phrase'){e.stopPropagation();euModal(+h.dataset.eu)}},true);
 mod.addEventListener('click',e=>{if(e.target===mod)closeMod()});
 function confirmModal(q,ok){openMod('<h2>Confirmer</h2><p>'+esc(q)+'</p><div class="row"><button class="p" id="ok">Oui</button><button data-x>Annuler</button></div>');$('#ok').onclick=()=>{ok();closeMod();render()}}
 function exportModal(){const j=JSON.stringify(P);openMod('<h2>Exporter le projet</h2><p>Copie ce texte et garde-le dans un fichier ou une note. Les WAV chargés ne sont pas inclus.</p><textarea id="ex" readonly></textarea><div class="row"><button class="p" id="cp">Copier</button><button data-x>Fermer</button></div>');$('#ex').value=j;$('#cp').onclick=()=>{navigator.clipboard.writeText(j).then(()=>toast('COPIÉ')).catch(()=>{$('#ex').select();toast('SÉLECTIONNÉ, COPIE À LA MAIN')})}}
@@ -1310,7 +1341,7 @@ function helpModal(){openMod(`<h2>Commandes (d'après le M8)</h2><dl>
 <dt>EDIT + ◀▶ / ▲▼</dt><dd>Petit / grand pas. Sur une colonne d'effet, EDIT + ▲▼ ouvre l'aide des effets : flèches pour choisir, relâcher EDIT pour insérer.</dd>
 <dt>EDIT + OPTION</dt><dd>Efface (coupe). Sur une note vide : NOTE OFF. Dans INS, MIX, EFX, PRJ : valeur par défaut.</dd>
 <dt>SHIFT + OPTION</dt><dd>Mode sélection. Puis OPTION copie, EDIT + OPTION coupe, SHIFT + EDIT colle. SHIFT + OPTION puis EDIT sur une chaîne, phrase ou instrument : clone (double appui sur une chaîne : clone profond avec ses phrases).</dd>
-<dt>Instruments</dt><dd>DRUM KIT : 8 pads, chacun un sample avec volume, pitch, longueur, pan, groupe de choke, filtre et reverse. Une PHRASE DRUMS (INS ▸ PHRASE DRUMS) a 8 colonnes, une par pad, comme les pistes de triggers du NerdSEQ : valeur XY, X = répétitions dans le pas (0 = 1 coup, 1 = 2…), Y = niveau (1-F), Y = 0 coupe le pad. EDIT pose 0F. Colonne FX : CHA (chance) et DEL. Dans une phrase normale, un DRUM KIT joue le pad selon la note (C-4 = pad 1). MIDI OUT : n'émet pas de son, envoie les notes en MIDI (USB-C) sur le PORT et le CANAL choisis, avec PROGRAMME et 4 CC envoyés à chaque note. BEND RANGE (réglé pareil sur l'appareil) envoie les quarts de ton et décalages de gamme en pitch bend. CUT, RES, PAN, VOL, envois → CC 74, 71, 10, 7, 94/91/93. PRJ ▸ MIDI SORTIE / HORLOGE MIDI (24 ppq, start/stop). WAVSYNTH : 16 formes (dont 7 tables) déformées par SIZE, MULT, WARP, MIRROR (modulables dans MOD). FMSYNTH 2-OP (simple) et 4-OP : 8 algorithmes, chaque opérateur avec forme, ratio, niveau et decay (TENU = sans decay). HYPERSYNTH : accord de 1 à 6 notes en dents de scie, renversement, SWARM (désaccord en essaim), LARGEUR stéréo, SUB OSC. MACROSYNTH : les 47 formes de Braids (Mutable Instruments) avec TIMBRE, COLOR, BITS et ÉCHANT. (dégradation), filtre et enveloppe. Plus SAMPLER, PLAITS, RINGS et SUNVOX.</dd>
+<dt>Instruments</dt><dd>DRUM KIT : 8 pads, chacun un sample avec volume, pitch, longueur, pan, groupe de choke, filtre et reverse. Une PHRASE DRUMS (INS ▸ PHRASE DRUMS) a 8 colonnes, une par pad, comme les pistes de triggers du NerdSEQ : valeur XY, X = répétitions dans le pas (0 = 1 coup, 1 = 2…), Y = niveau (1-F, 0 coupe le pad), X = frappe : 0-7 = 1 à 8 coups dans le pas (2 = triolet, 4 = quintolet), 8 = 1 à 4 au hasard, 9 = fla, A = 1001, B = 001111, C = 110011, D = retard d'1/3, E = contretemps, F = humain. EDIT pose 0F. Touche le numéro d'une colonne : rythme euclidien (coups, rotation, niveau, frappe) et édition des 16 cases à la main. Colonne FX : CHA (chance) et DEL. Dans une phrase normale, un DRUM KIT joue le pad selon la note (C-4 = pad 1). MIDI OUT : n'émet pas de son, envoie les notes en MIDI (USB-C) sur le PORT et le CANAL choisis, avec PROGRAMME et 4 CC envoyés à chaque note. BEND RANGE (réglé pareil sur l'appareil) envoie les quarts de ton et décalages de gamme en pitch bend. CUT, RES, PAN, VOL, envois → CC 74, 71, 10, 7, 94/91/93. PRJ ▸ MIDI SORTIE / HORLOGE MIDI (24 ppq, start/stop). WAVSYNTH : 16 formes (dont 7 tables) déformées par SIZE, MULT, WARP, MIRROR (modulables dans MOD). FMSYNTH 2-OP (simple) et 4-OP : 8 algorithmes, chaque opérateur avec forme, ratio, niveau et decay (TENU = sans decay). HYPERSYNTH : accord de 1 à 6 notes en dents de scie, renversement, SWARM (désaccord en essaim), LARGEUR stéréo, SUB OSC. MACROSYNTH : les 47 formes de Braids (Mutable Instruments) avec TIMBRE, COLOR, BITS et ÉCHANT. (dégradation), filtre et enveloppe. Plus SAMPLER, PLAITS, RINGS et SUNVOX.</dd>
 <dt>Mixeur et effets</dt><dd>MIX : volume des pistes, retours MOD FX / DELAY / REVERB, filtre DJ, LIMITEUR (OFF, COMP, CLIP, SOFT) avec seuil ou drive, MASTER. EFX : MOD FX (CHORUS, FLANGER, PHASER, ENSEMBLE, VIBRATO) avec vitesse, profondeur, feedback, largeur et envois vers delay et reverb ; DELAY avec filtre, PING-PONG et envoi vers la reverb ; REVERB ; EQ MASTER 3 bandes. Dans INS : ENVOI MFX et EQ 3 bandes par instrument. Effet MFX XX dans les phrases ; ENVOI MFX modulable dans MOD.</dd>
 <dt>RENDU WAV</dt><dd>PRJ ▸ RENDU WAV. Joue le morceau en temps réel et l'enregistre : mix stéréo, ou pistes séparées (8 pistes + retour delay/reverb, dans un .zip). Chaque piste s'arrête à la fin de sa colonne de chaînes ; la queue laisse finir reverb et delay. Les mutes et solos sont respectés. Ensuite : Partager (vers une autre app), Télécharger, ou → Sample (pour le réutiliser dans le tracker).</dd>
 <dt>SAMPLE EDITOR</dt><dd>INS (type SAMPLER) ▸ ÉDITER / REC. SÉLECTION et BOUCLE ont deux colonnes (◀▶) : début et fin. EDIT + ◀▶ règle finement (zoom auto), EDIT + ▲▼ grossièrement, OPTION + ▲▼ / ◀▶ cale sur le tempo (4 pas / 1 pas). SLICE : EDIT ajoute un marqueur au début de la sélection, ou à la tête de lecture pendant l'écoute (lazy chop : lance PLAY puis tape EDIT en rythme) ; EDIT + OPTION le supprime. PROCESS : choisir avec EDIT + ◀▶, appliquer avec EDIT (sur la sélection, ou tout le sample si rien n'est sélectionné). ANNULER garde 6 étapes. REC : MICRO, SORTIE (resampling), SORTIE + SONG (lance le morceau). SAUVER crée un nouveau sample ; ÉCRASER remplace un sample importé. OPTION seul : retour à INS. Dans INS, SLICES = FICHIER joue la slice selon la note (C-4 = 00, C#4 = 01…) ; l'effet SLI XX joue la slice XX. Si BOUCLE est activée dans INS, la boucle du fichier est utilisée.</dd>
@@ -1420,8 +1451,8 @@ function render(){
  }else if(v==='phrase'){
   const id=V.phrase.id,I=getInst(phraseIns(V.phrase.r));
   const uses=P.chains.reduce((n,c)=>n+(c?c.filter(x=>x.p===id).length:0),0);
-  const dp=isDP(id);L=gridLines('phrase',['<span class="t">PHRASE '+hex(id)+(uses>1?'*':'')+(dp?' DRUMS':'')+'</span>  piste '+(V.track+1)+(dp?' kit '+hex(P.dph[id]):'')+(MS.mute[V.track]?' MUTE':MS.solo[V.track]?' SOLO':''),dp?'  1  2  3  4  5  6  7  8  FX':'  N   V  I  FX1    FX2    FX3'],r=>r.toString(16).toUpperCase(),r=>pl&&pos.some(p=>p&&p.ph===id&&p.step===r));
-  if(dp){const K=P.inst[P.dph[id]],c=V.phrase.c,pd=K&&K.kit&&c<8?K.kit[c]:null;L.push('<span class="h">'+(pd?'PAD '+(c+1)+' '+((SAMPLES[pd.s]||{}).name||'?').slice(0,10)+' · X répét Y niv':'FX : CHA, DEL')+'</span>')}else
+  const dp=isDP(id);L=gridLines('phrase',['<span class="t">PHRASE '+hex(id)+(uses>1?'*':'')+(dp?' DRUMS':'')+'</span>  piste '+(V.track+1)+(dp?' kit '+hex(P.dph[id]):'')+(MS.mute[V.track]?' MUTE':MS.solo[V.track]?' SOLO':''),dp?' '+[0,1,2,3,4,5,6,7].map(k=>' <span data-eu="'+k+'" style="color:var(--acc);text-decoration:underline">'+(k+1)+'</span>').join(' ')+'  FX':'  N   V  I  FX1    FX2    FX3'],r=>r.toString(16).toUpperCase(),r=>pl&&pos.some(p=>p&&p.ph===id&&p.step===r));
+  if(dp){const K=P.inst[P.dph[id]],c=V.phrase.c,pd=K&&K.kit&&c<8?K.kit[c]:null;const cv0=c<8?GRID.phrase.get(V.phrase.r,c):null;L.push('<span class="h">'+(pd?'PAD '+(c+1)+' '+((SAMPLES[pd.s]||{}).name||'?').slice(0,6)+' · '+(cv0!=null?trgDesc(cv0):'TOUCHE '+(c+1)+' : EUCLIDE'):'FX : CHA, DEL')+'</span>')}else
   L.push('<span class="h">INS '+hex(phraseIns(V.phrase.r))+' '+TYPEL[I.type]+' · SCL '+scaleName(P.scale||0)+' '+NN[P.key||0].replace('-','')+(quarterMode()?' · ¼ TON':'')+'</span>');
  }else if(v==='pool'){
   V.inst.id=V.pool.r;const n=P.inst.filter(x=>x).length;
